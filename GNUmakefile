@@ -14,6 +14,11 @@ ADDITIONAL_OBJCFLAGS += -fblocks -Wall
 
 ADDITIONAL_GUI_LIBS += -lWebKit
 Browser_LIBRARIES_DEPEND_UPON += -lgnustep-gui -lgnustep-base -lBlocksRuntime
+# gnustep-config asks for -lBlocksRuntime, and NextBSD has the blocks
+# runtime as libsystem_blocks with a libBlocksRuntime.so link for linking
+# only in /Developer/Link (NextBSD-gnustep), which isn't on the default
+# library path (nextbsd/nextbsd-gnustep#7). loginwindow does the same.
+ADDITIONAL_LIB_DIRS += -L/Developer/Link
 
 # Application icon: one TIFF holding 48, 64, 128 and 256 pixel versions.
 Browser_APPLICATION_ICON = Browser.tiff
