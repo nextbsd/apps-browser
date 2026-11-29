@@ -131,6 +131,7 @@ static NSMutableArray *sWindows = nil;
 {
     [_tabs release];
     [_window release];
+    [_downloadStatus release];
     [super dealloc];
 }
 
@@ -265,7 +266,7 @@ static NSMutableArray *sWindows = nil;
         [_status setStringValue:@"Loading..."];
     } else {
         [_progress setHidden:YES];
-        [_status setStringValue:@""];
+        [_status setStringValue:_downloadStatus ? _downloadStatus : @""];
     }
 
     NSString *u = [w mainFrameURL];
@@ -274,6 +275,16 @@ static NSMutableArray *sWindows = nil;
 
     NSString *t = [cur title];
     [_window setTitle:[t length] ? t : @"Browser"];
+}
+
+- (void)setDownloadStatus:(NSString *)status
+{
+    if (status == _downloadStatus)
+        return;
+    [_downloadStatus release];
+    _downloadStatus = [status copy];
+    if (![[[self _currentTab] webView] isLoading])
+        [_status setStringValue:_downloadStatus ? _downloadStatus : @""];
 }
 
 /* ---- NSTabView delegate ---- */

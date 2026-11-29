@@ -20,6 +20,7 @@
     [_webView setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [_webView setFrameLoadDelegate:self];
     [_webView setUIDelegate:self];
+    [_webView setDownloadDelegate:self];
 
     _item = [[NSTabViewItem alloc] initWithIdentifier:self];
     [_item setLabel:_title];
@@ -40,6 +41,7 @@
 - (void)dealloc
 {
     [_webView setFrameLoadDelegate:nil];
+    [_webView setDownloadDelegate:nil];
     [_webView release];
     [_item release];
     [_title release];
@@ -112,6 +114,15 @@
     _loading = NO;
     _progress = 0.0;
 
+    /* Nothing failed: the link became a download, or the load was stopped.
+     * Keep the page as it is. */
+    if (([[e domain] isEqualToString:WebKitErrorDomain]
+         && [e code] == WebKitErrorFrameLoadInterruptedByPolicyChange)
+        || ([[e domain] isEqualToString:NSURLErrorDomain] && [e code] == NSURLErrorCancelled)) {
+        [_controller tabDidChangeState:self];
+        return;
+    }
+
     /* Show the failure in the page itself, the way a real browser does. */
     NSString *html = [NSString stringWithFormat:
         @"<html><head><meta charset='utf-8'><title>Failed to load</title></head>"
@@ -122,6 +133,65 @@
     [s loadHTMLString:html baseURL:nil];
     [self _setTitle:@"Failed to load"];
     [_controller tabDidChangeState:self];
+}
+
+/* ---- WebDownloadDelegate ----
+ * Downloads go to the Downloads folder (WebKit.framework's default); the
+ * window's status line shows how each one is going. */
+
+static NSString *downloadName(WebDownload *d)
+{
+    NSString *name = [[d destinationPath] lastPathComponent];
+    if (![name length])
+        name = [d suggestedFilename];
+    if (![name length])
+        name = [[[d URL] path] lastPathComponent];
+    return [name length] ? name : @"file";
+}
+
+static NSString *byteCount(long long n)
+{
+    if (n >= 1000000000LL)
+        return [NSString stringWithFormat:@"%.1f GB", n / 1e9];
+    if (n >= 1000000LL)
+        return [NSString stringWithFormat:@"%.0f MB", n / 1e6];
+    if (n >= 1000LL)
+        return [NSString stringWithFormat:@"%.0f KB", n / 1e3];
+    return [NSString stringWithFormat:@"%lld bytes", n];
+}
+
+- (void)webView:(WebView *)s downloadDidBegin:(WebDownload *)d
+{
+    (void)s;
+    [_controller setDownloadStatus:[NSString stringWithFormat:@"Downloading %@...", downloadName(d)]];
+}
+
+- (void)webView:(WebView *)s downloadDidChangeProgress:(WebDownload *)d
+{
+    (void)s;
+    long long got = (long long)[d receivedLength], total = [d expectedLength];
+    NSString *status;
+    if (total > 0)
+        status = [NSString stringWithFormat:@"Downloading %@ - %d%% (%@ of %@)", downloadName(d),
+                     (int)(100.0 * got / total), byteCount(got), byteCount(total)];
+    else
+        status = [NSString stringWithFormat:@"Downloading %@ - %@", downloadName(d), byteCount(got)];
+    [_controller setDownloadStatus:status];
+}
+
+- (void)webView:(WebView *)s downloadDidFinish:(WebDownload *)d
+{
+    (void)s;
+    NSString *folder = [[[d destinationPath] stringByDeletingLastPathComponent] lastPathComponent];
+    [_controller setDownloadStatus:[NSString stringWithFormat:@"Downloaded %@ to %@",
+                                       downloadName(d), [folder length] ? folder : @"Downloads"]];
+}
+
+- (void)webView:(WebView *)s download:(WebDownload *)d didFailWithError:(NSError *)e
+{
+    (void)s;
+    [_controller setDownloadStatus:[NSString stringWithFormat:@"Download of %@ failed: %@",
+                                       downloadName(d), [e localizedDescription]]];
 }
 
 @end

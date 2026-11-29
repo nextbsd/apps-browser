@@ -18,6 +18,7 @@
     NSTextField         *_urlField;
     NSProgressIndicator *_progress;
     NSTextField         *_status;
+    NSString            *_downloadStatus;  /* shown when nothing is loading */
     NSMutableArray      *_tabs;
 }
 
@@ -37,4 +38,6 @@
 
 /* Called by tabs when their state changes. */
 - (void)tabDidChangeState:(BrowserTab *)tab;
+/* A download's progress, for the status line (nil clears it). */
+- (void)setDownloadStatus:(NSString *)status;
 @end
