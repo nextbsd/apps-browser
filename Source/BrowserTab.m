@@ -90,6 +90,14 @@
     [_controller tabDidChangeState:self];
 }
 
+/* The page changed its address in place (GitHub and other single-page
+ * sites navigate this way): show the new one. */
+- (void)webView:(WebView *)s didChangeLocationWithinPageForFrame:(id)f
+{
+    (void)s; (void)f;
+    [_controller tabDidChangeState:self];
+}
+
 - (void)webView:(WebView *)s didReceiveTitle:(NSString *)t forFrame:(id)f
 {
     (void)s; (void)f;
