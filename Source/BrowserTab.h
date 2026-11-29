@@ -9,7 +9,7 @@
 
 @class BrowserWindowController;
 
-@interface BrowserTab : NSObject <WebFrameLoadDelegate, WebUIDelegate>
+@interface BrowserTab : NSObject <WebFrameLoadDelegate, WebUIDelegate, WebDownloadDelegate>
 {
     WebView                *_webView;
     NSTabViewItem          *_item;
