@@ -38,6 +38,15 @@
     return [[_controller newTabReturningTab] webView];
 }
 
+/* The page called window.close(), as a sign-in pop-up does once it has
+ * handed its result back to the page that opened it. Close this tab, after
+ * WebKit has finished telling us: the tab owns the view it is calling from. */
+- (void)webViewClose:(WebView *)sender
+{
+    (void)sender;
+    [_controller performSelector:@selector(closeBrowserTab:) withObject:self afterDelay:0];
+}
+
 /* A page asked for the camera and/or microphone (getUserMedia). Ask once
  * per site and per kind of device; the answer lasts until Browser quits.
  * Screen sharing doesn't come here: the window server asks for that. */

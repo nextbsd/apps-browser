@@ -175,8 +175,12 @@ static NSMutableArray *sWindows = nil;
 - (void)closeTab:(id)sender
 {
     (void)sender;
-    BrowserTab *tab = [self _currentTab];
-    if (!tab) return;
+    [self closeBrowserTab:[self _currentTab]];
+}
+
+- (void)closeBrowserTab:(BrowserTab *)tab
+{
+    if (!tab || ![_tabs containsObject:tab]) return;
     if ([_tabs count] == 1) {
         [_window performClose:nil];
         return;
