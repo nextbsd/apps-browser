@@ -29,6 +29,7 @@
 - (void)newTab:(id)sender;
 - (BrowserTab *)newTabReturningTab;   /* the tab, for window.open */
 - (void)closeTab:(id)sender;
+- (void)closeBrowserTab:(BrowserTab *)tab;   /* for window.close() */
 - (void)goBack:(id)sender;
 - (void)goForward:(id)sender;
 - (void)reloadOrStop:(id)sender;
