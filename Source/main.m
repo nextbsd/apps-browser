@@ -5,6 +5,7 @@
 
 #import <AppKit/AppKit.h>
 #import "BrowserWindowController.h"
+#import "WebApp.h"
 
 @interface AppDelegate : NSObject
 { NSString *_startURL; BOOL _headless; NSString *_shotPath; }
@@ -32,6 +33,33 @@ static NSMenu *buildMenu(void)
     [menu setSubmenu:edit forItem:editItem];
     [edit release];
 
+    [menu addItemWithTitle:@"Add to Dock\u2026" action:@selector(addToDock:) keyEquivalent:@""];
+    [menu addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"];
+    return [menu autorelease];
+}
+
+/* A web app's menu: its own name, no tabs, Open in Browser. */
+static NSMenu *buildWebAppMenu(void)
+{
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:WAName()];
+
+    [menu addItemWithTitle:@"New Window" action:@selector(newWindow:) keyEquivalent:@"n"];
+    [menu addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
+    [menu addItemWithTitle:@"Reload"     action:@selector(reloadOrStop:) keyEquivalent:@"r"];
+    [menu addItemWithTitle:@"Back"       action:@selector(goBack:)    keyEquivalent:@"["];
+    [menu addItemWithTitle:@"Forward"    action:@selector(goForward:) keyEquivalent:@"]"];
+    [menu addItemWithTitle:@"Open in Browser" action:@selector(openInBrowser:) keyEquivalent:@"o"];
+
+    NSMenu *edit = [[NSMenu alloc] initWithTitle:@"Edit"];
+    [edit addItemWithTitle:@"Cut"       action:@selector(cut:)       keyEquivalent:@"x"];
+    [edit addItemWithTitle:@"Copy"      action:@selector(copy:)      keyEquivalent:@"c"];
+    [edit addItemWithTitle:@"Paste"     action:@selector(paste:)     keyEquivalent:@"v"];
+    [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    NSMenuItem *editItem = (NSMenuItem *)[menu addItemWithTitle:@"Edit" action:NULL keyEquivalent:@""];
+    [menu setSubmenu:edit forItem:editItem];
+    [edit release];
+
+    [menu addItemWithTitle:@"Hide" action:@selector(hide:) keyEquivalent:@"h"];
     [menu addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"];
     return [menu autorelease];
 }
@@ -93,7 +121,13 @@ static NSMenu *buildMenu(void)
     if (!w) w = [[NSApp windows] count] ? [[NSApp windows] objectAtIndex:0] : nil;
     return (BrowserWindowController *)[w delegate];
 }
-- (void)newWindow:(id)s   { (void)s; [BrowserWindowController openNewWindowWithURL:nil]; }
+- (void)newWindow:(id)s
+{
+    (void)s;
+    [BrowserWindowController openNewWindowWithURL:WAIsWebApp() ? WAStartURL() : nil];
+}
+- (void)addToDock:(id)s   { [[self _controller] addToDock:s]; }
+- (void)openInBrowser:(id)s { [[self _controller] openInBrowser:s]; }
 - (void)newTab:(id)s      { [[self _controller] newTab:s]; }
 - (void)closeTab:(id)s    { [[self _controller] closeTab:s]; }
 - (void)goBack:(id)s      { [[self _controller] goBack:s]; }
@@ -104,6 +138,9 @@ static NSMenu *buildMenu(void)
 
 int main(int argc, const char **argv)
 {
+    /* A web app runs Browser's newest code (WebApp.h). */
+    WAUpdateExecutable(argc, (char **)argv);
+
     NSAutoreleasePool *pool = [NSAutoreleasePool new];
     NSApplication *app = [NSApplication sharedApplication];
 
@@ -120,10 +157,11 @@ int main(int argc, const char **argv)
         [NSDictionary dictionaryWithObject:@"https://www.duckduckgo.com/"
                                     forKey:@"Homepage"]];
     [d setStartURL:url ? url
+                       : WAIsWebApp() ? WAStartURL()
                        : [[NSUserDefaults standardUserDefaults] stringForKey:@"Homepage"]];
     if (shot) [d setShotPath:shot];
 
-    [app setMainMenu:buildMenu()];
+    [app setMainMenu:WAIsWebApp() ? buildWebAppMenu() : buildMenu()];
     [app setDelegate:d];
 
     /* Create the window up front rather than waiting for
