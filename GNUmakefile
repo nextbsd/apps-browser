@@ -7,7 +7,8 @@ APP_NAME = Browser
 Browser_OBJC_FILES = \
 	Source/main.m \
 	Source/BrowserWindowController.m \
-	Source/BrowserTab.m
+	Source/BrowserTab.m \
+	Source/WebApp.m
 
 # Builds against WebKit.framework installed in /System/Library/Frameworks.
 ADDITIONAL_OBJCFLAGS += -fblocks -Wall

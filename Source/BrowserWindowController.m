@@ -5,6 +5,7 @@
 
 #import "BrowserWindowController.h"
 #import "BrowserTab.h"
+#import "WebApp.h"
 
 #define BAR_HEIGHT   34.0
 #define STATUS_HEIGHT 18.0
@@ -49,12 +50,23 @@ static NSMutableArray *sWindows = nil;
                           | NSMiniaturizableWindowMask | NSResizableWindowMask
                     backing:NSBackingStoreBuffered
                       defer:NO];
-    [_window setTitle:@"Browser"];
+    [_window setTitle:WAIsWebApp() ? WAName() : @"Browser"];
     [_window setDelegate:(id)self];
     [_window setAcceptsMouseMovedEvents:YES];
 
     NSView *cv = [_window contentView];
     NSRect b = [cv bounds];
+
+    /* A web app (WebApp.h): the site alone, no bar, tabs or status line. */
+    if (WAIsWebApp()) {
+        _tabView = [[NSTabView alloc] initWithFrame:b];
+        [_tabView setTabViewType:NSNoTabsNoBorder];
+        [_tabView setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+        [_tabView setDelegate:(id)self];
+        [cv addSubview:_tabView];
+        [self newTabReturningTab];
+        return self;
+    }
 
     /* --- control bar across the top --- */
     _barView = [[NSView alloc] initWithFrame:
@@ -152,6 +164,12 @@ static NSMutableArray *sWindows = nil;
 
 - (BrowserTab *)newTabReturningTab
 {
+    /* A web app has no tabs: a page it opens (window.open, a sign-in
+       pop-up) gets a window of its own. */
+    if (WAIsWebApp() && [_tabs count] > 0) {
+        BrowserWindowController *c = [BrowserWindowController openNewWindowWithURL:nil];
+        return [c _currentTab];
+    }
     BrowserTab *tab = [[BrowserTab alloc] initWithController:self];
     [_tabs addObject:tab];
     [_tabView addTabViewItem:[tab tabViewItem]];
@@ -249,6 +267,22 @@ static NSMutableArray *sWindows = nil;
     [tab loadURLString:s];
 }
 
+/* File → Add to Dock…: this page as a web app (WebApp.h). */
+- (void)addToDock:(id)sender
+{
+    (void)sender;
+    WebView *w = [self _currentWebView];
+    if (w)
+        WAAddToDock(w, [[self _currentTab] title], _window);
+}
+
+/* A web app's "Open in Browser": the page it shows, in Browser. */
+- (void)openInBrowser:(id)sender
+{
+    (void)sender;
+    WAOpenInBrowser([[self _currentWebView] mainFrameURL]);
+}
+
 /* ---- state sync ---- */
 
 - (void)tabDidChangeState:(BrowserTab *)tab
@@ -278,7 +312,7 @@ static NSMutableArray *sWindows = nil;
         [_urlField setStringValue:u];
 
     NSString *t = [cur title];
-    [_window setTitle:[t length] ? t : @"Browser"];
+    [_window setTitle:[t length] ? t : (WAIsWebApp() ? WAName() : @"Browser")];
 }
 
 - (void)setDownloadStatus:(NSString *)status

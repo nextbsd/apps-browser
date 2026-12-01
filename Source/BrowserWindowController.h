@@ -36,6 +36,8 @@
 - (void)focusURLField:(id)sender;
 - (void)urlEntered:(id)sender;
 - (void)loadURLString:(NSString *)s;
+- (void)addToDock:(id)sender;       /* File → Add to Dock… (WebApp.h) */
+- (void)openInBrowser:(id)sender;   /* a web app's Open in Browser */
 
 /* Called by tabs when their state changes. */
 - (void)tabDidChangeState:(BrowserTab *)tab;
