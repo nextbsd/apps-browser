@@ -95,23 +95,33 @@ void WAOpenInBrowser(NSString *url)
 
 /* ---- Add to Dock ---- */
 
-/* The site's best icon: the largest apple-touch-icon or sized icon link,
-   else /favicon.ico. */
-static NSString *const WAIconScript =
-    @"(function(){var b=null,bs=-1;"
+/* What the page says about itself, as JSON: the names it declares (meta
+   application-name, apple-mobile-web-app-title, og:site_name), its web app
+   manifest, and its icons, largest first (apple-touch-icon without sizes
+   counts as 180), SVG left out: NSImage can't draw it. */
+static NSString *const WAPageScript =
+    @"(function(){function m(s){var e=document.querySelector(s);"
+    @"return e?(e.getAttribute('content')||''):'';}"
     @"var ls=document.querySelectorAll('link[rel~=\"icon\"],link[rel~=\"apple-touch-icon\"],"
-    @"link[rel~=\"apple-touch-icon-precomposed\"]');"
+    @"link[rel~=\"apple-touch-icon-precomposed\"]'),ic=[];"
     @"for(var i=0;i<ls.length;i++){var l=ls[i],s=0;"
-    @"var m=(l.getAttribute('sizes')||'').match(/(\\d+)x/);if(m)s=+m[1];"
-    @"if(/apple-touch/.test(l.rel)&&!s)s=180;if(s>bs){bs=s;b=l.href;}}"
-    @"return b||(location.origin+'/favicon.ico');})()";
+    @"var z=(l.getAttribute('sizes')||'').match(/(\\d+)x/);if(z)s=+z[1];"
+    @"if(/apple-touch/.test(l.rel)&&!s)s=180;"
+    @"if(/svg/i.test(l.type||'')||/\\.svg(\\?|$)/i.test(l.href))continue;"
+    @"ic.push({h:l.href,s:s});}"
+    @"ic.sort(function(a,b){return b.s-a.s;});"
+    @"var mf=document.querySelector('link[rel~=\"manifest\"]');"
+    @"return JSON.stringify({names:[m('meta[name=\"application-name\"]'),"
+    @"m('meta[name=\"apple-mobile-web-app-title\"]'),m('meta[property=\"og:site_name\"]')],"
+    @"manifest:mf?mf.href:'',icons:ic.map(function(x){return x.h;}),"
+    @"favicon:location.origin+'/favicon.ico'});})()";
 
-static NSImage *WAFetchIcon(NSString *url)
+static NSData *WAFetchData(NSString *url)
 {
     NSString *tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:
-                        [NSString stringWithFormat:@"webapp-icon-%d", getpid()]];
+                        [NSString stringWithFormat:@"webapp-fetch-%d", getpid()]];
     NSTask *fetch;
-    NSImage *img = nil;
+    NSData *data = nil;
 
     if (![url hasPrefix:@"http"])
         return nil;
@@ -121,19 +131,84 @@ static NSImage *WAFetchIcon(NSString *url)
     NS_DURING
         [fetch launch];
         [fetch waitUntilExit];
-        /* From the bytes: the file has no extension, and NSImage picks
-           its reader by extension when given a path. */
         if ([fetch terminationStatus] == 0)
-            img = [[[NSImage alloc] initWithData:
-                       [NSData dataWithContentsOfFile:tmp]] autorelease];
+            data = [NSData dataWithContentsOfFile:tmp];
     NS_HANDLER
-        img = nil;
+        data = nil;
     NS_ENDHANDLER
     [fetch release];
     [[NSFileManager defaultManager] removeFileAtPath:tmp handler:nil];
-    if (img && ([[img representations] count] == 0 || [img size].width < 1))
+    return data;
+}
+
+static NSImage *WAImageFromData(NSData *data)
+{
+    NSImage *img = nil;
+    const unsigned char *b = [data bytes];
+    NSUInteger len = [data length];
+
+    if (len == 0)
+        return nil;
+    NS_DURING
+        img = [[[NSImage alloc] initWithData:data] autorelease];
+    NS_HANDLER
         img = nil;
-    return img;
+    NS_ENDHANDLER
+    if (img && [[img representations] count] > 0 && [img size].width >= 1)
+        return img;
+    /* An .ico: take the largest image stored in it as PNG (Hacker News's
+       favicon.ico is one 256x256 PNG). */
+    if (len >= 6 && b[0] == 0 && b[1] == 0 && b[2] == 1 && b[3] == 0) {
+        unsigned count = b[4] | (b[5] << 8), best = 0, bestSize = 0;
+        NSRange bestRange = NSMakeRange(0, 0);
+        for (unsigned i = 0; i < count && 6 + 16 * (i + 1) <= len; i++) {
+            const unsigned char *e = b + 6 + 16 * i;
+            unsigned w = e[0] ? e[0] : 256;
+            uint32_t size = e[8] | (e[9] << 8) | (e[10] << 16) | ((uint32_t)e[11] << 24);
+            uint32_t off = e[12] | (e[13] << 8) | (e[14] << 16) | ((uint32_t)e[15] << 24);
+            if (off + 8 > len || size > len - off)
+                continue;
+            if (memcmp(b + off, "\x89PNG\r\n\x1a\n", 8) == 0 && w > bestSize) {
+                bestSize = w;
+                bestRange = NSMakeRange(off, size);
+                best = 1;
+            }
+        }
+        if (best) {
+            img = [[[NSImage alloc] initWithData:[data subdataWithRange:bestRange]] autorelease];
+            if (img && [[img representations] count] > 0 && [img size].width >= 1)
+                return img;
+        }
+    }
+    return nil;
+}
+
+/* The first of `urls` that gives an image. */
+static NSImage *WAFetchIcon(NSArray *urls)
+{
+    for (NSString *u in urls) {
+        NSImage *img = WAImageFromData(WAFetchData(u));
+        if (img)
+            return img;
+    }
+    return nil;
+}
+
+/* [size, url] pairs, largest first. */
+static NSInteger WALargestFirst(id a, id b, void *context)
+{
+    (void)context;
+    return [[b objectAtIndex:0] compare:[a objectAtIndex:0]];
+}
+
+/* A name that fits under a Dock tile, or nil. */
+static NSString *WAShortName(id name)
+{
+    if (![name isKindOfClass:[NSString class]])
+        return nil;
+    name = [name stringByTrimmingCharactersInSet:
+               [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    return [name length] > 0 && [name length] <= 24 ? name : nil;
 }
 
 /* "Jitsi Meet - Secure video conferencing" → "Jitsi Meet". */
@@ -149,8 +224,13 @@ static NSString *WADefaultName(NSString *title, NSString *url)
     }
     name = [name stringByTrimmingCharactersInSet:
                 [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (![name length])
+    /* a title that is a sentence ("Stream and listen to music online for
+       free with SoundCloud"): the site's host instead */
+    if (![name length] || [name length] > 30) {
         name = [[NSURL URLWithString:url] host];
+        if ([name hasPrefix:@"www."])
+            name = [name substringFromIndex:4];
+    }
     return [name length] ? name : @"Web App";
 }
 
@@ -338,7 +418,7 @@ static NSString *WAAskName(NSString *name, NSImage *icon, NSString *url)
 @interface WAAddToDockJob : NSObject
 {
 @public
-    NSString *url, *title, *iconURL;
+    NSString *url, *title, *pageInfo;
 }
 - (void)finish;
 @end
@@ -346,18 +426,94 @@ static NSString *WAAskName(NSString *name, NSImage *icon, NSString *url)
 @implementation WAAddToDockJob
 - (void)dealloc
 {
-    [url release]; [title release]; [iconURL release];
+    [url release]; [title release]; [pageInfo release];
     [super dealloc];
 }
 
 - (void)finish
 {
-    NSImage *icon = WAFetchIcon(iconURL);
-    NSString *name, *why = nil, *path = nil;
+    NSDictionary *info = nil, *manifest = nil;
+    NSMutableArray *icons = [NSMutableArray array];
+    NSString *name = nil, *why = nil, *path = nil, *manifestURL;
+    NSImage *icon;
+    id v;
 
+    NS_DURING
+        info = [NSJSONSerialization JSONObjectWithData:
+                   [pageInfo dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+    NS_HANDLER
+        info = nil;
+    NS_ENDHANDLER
+    if (![info isKindOfClass:[NSDictionary class]])
+        info = nil;
+    /* The web app manifest names the app and has its best icons, as when
+       a site is installed on a phone. */
+    manifestURL = [info objectForKey:@"manifest"];
+    if ([manifestURL isKindOfClass:[NSString class]] && [manifestURL length]) {
+        NSData *d = WAFetchData(manifestURL);
+        NS_DURING
+            manifest = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:NULL] : nil;
+        NS_HANDLER
+            manifest = nil;
+        NS_ENDHANDLER
+        if (![manifest isKindOfClass:[NSDictionary class]])
+            manifest = nil;
+    }
+    name = WAShortName([manifest objectForKey:@"short_name"]);
+    if (!name)
+        name = WAShortName([manifest objectForKey:@"name"]);
+    v = [info objectForKey:@"names"];
+    if (!name && [v isKindOfClass:[NSArray class]])
+        for (id n in v)
+            if ((name = WAShortName(n)))
+                break;
+    if (!name)
+        name = WADefaultName(title, url);
+
+    /* Icons: the manifest's largest first, then the page's, then
+       /favicon.ico; SVG is left out, as NSImage can't draw it. */
+    v = [manifest objectForKey:@"icons"];
+    if ([v isKindOfClass:[NSArray class]]) {
+        NSMutableArray *sized = [NSMutableArray array];
+        for (NSDictionary *ic in v) {
+            NSString *src, *sizes, *type;
+            NSURL *u;
+            if (![ic isKindOfClass:[NSDictionary class]])
+                continue;
+            src = [ic objectForKey:@"src"];
+            sizes = [ic objectForKey:@"sizes"];
+            type = [ic objectForKey:@"type"];
+            if (![src isKindOfClass:[NSString class]]
+                || ([type isKindOfClass:[NSString class]] && [type rangeOfString:@"svg"].location != NSNotFound)
+                || [[[src pathExtension] lowercaseString] isEqualToString:@"svg"])
+                continue;
+            u = [NSURL URLWithString:src relativeToURL:[NSURL URLWithString:manifestURL]];
+            if (!u)
+                continue;
+            [sized addObject:[NSArray arrayWithObjects:
+                [NSNumber numberWithInt:[sizes isKindOfClass:[NSString class]] ? [sizes intValue] : 0],
+                [u absoluteString], nil]];
+        }
+        [sized sortUsingFunction:WALargestFirst context:NULL];
+        for (NSArray *e in sized)
+            [icons addObject:[e objectAtIndex:1]];
+    }
+    v = [info objectForKey:@"icons"];
+    if ([v isKindOfClass:[NSArray class]])
+        for (id u in v)
+            if ([u isKindOfClass:[NSString class]] && ![icons containsObject:u])
+                [icons addObject:u];
+    v = [info objectForKey:@"favicon"];
+    if ([v isKindOfClass:[NSString class]] && ![icons containsObject:v])
+        [icons addObject:v];
+    if ([icons count] == 0)
+        [icons addObject:[[NSURL URLWithString:@"/favicon.ico"
+                               relativeToURL:[NSURL URLWithString:url]] absoluteString]];
+
+    icon = WAFetchIcon(icons);
     if (!icon)
         icon = [NSApp applicationIconImage];
-    name = WAAskName(WAPlainSpaces(WADefaultName(title, url)), icon, url);
+    name = WAAskName(WAPlainSpaces(name), icon, url);
     if (!name)
         return;
     name = WAPlainSpaces(name);
@@ -396,12 +552,8 @@ void WAAddToDock(WebView *view, NSString *title, NSWindow *parent)
     job = [[WAAddToDockJob alloc] init];
     job->url = [pageURL copy];
     job->title = [(title ?: @"") copy];
-    [view evaluateJavaScript:WAIconScript completionHandler:^(NSString *result, NSError *error) {
-        NSString *icon = error ? nil : result;
-        /* a JavaScript string can come back quoted */
-        if ([icon hasPrefix:@"\""] && [icon hasSuffix:@"\""] && [icon length] >= 2)
-            icon = [icon substringWithRange:NSMakeRange(1, [icon length] - 2)];
-        job->iconURL = [icon copy];
+    [view evaluateJavaScript:WAPageScript completionHandler:^(NSString *result, NSError *error) {
+        job->pageInfo = [(error ? @"" : (result ?: @"")) copy];
         [job performSelector:@selector(finish) withObject:nil afterDelay:0];
         [job release];
     }];
