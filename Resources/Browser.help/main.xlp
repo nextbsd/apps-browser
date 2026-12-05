@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Browser Help: the book Help shows for Browser (Help → Browser Help).
+     The format is XLP; see nextbsd/apps-help's README. -->
+<document>
+<header>
+  <title>Browser Help</title>
+</header>
+
+<chapter id="browsing" name="Browsing the web" keywords="web address url search duckduckgo back forward reload stop">
+<p>Browser is the NextBSD web browser. Each window has the buttons and the
+address field across the top, the page with its tabs below them, and a
+status line at the bottom.</p>
+
+<aside>
+  <h2>From the keyboard</h2>
+  <table>
+    <tr><td><kbd>⌘N</kbd></td><td>New window</td></tr>
+    <tr><td><kbd>⌘T</kbd></td><td>New tab</td></tr>
+    <tr><td><kbd>⌘W</kbd></td><td>Close the tab</td></tr>
+    <tr><td><kbd>⌘R</kbd></td><td>Reload, or stop loading</td></tr>
+    <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd></td><td>Back, Forward</td></tr>
+  </table>
+  <related>
+    <ref id="tabs">Tabs and windows</ref>
+    <ref id="trouble">If something doesn't work</ref>
+  </related>
+</aside>
+
+
+<p>Type in the <b>address field</b> and press <kbd>Return</kbd>. An address
+such as <code>nextbsd.org</code> opens that site, over https; anything
+else, words with spaces or without a dot, is searched for with
+DuckDuckGo.</p>
+
+<p><b>&lt;</b> and <b>&gt;</b> go back and forward. <b>Reload</b> loads the
+page again; while a page is loading it says <b>Stop</b>, and a thin bar
+under the address field shows how far it has got.</p>
+
+<p>A page that can't be opened says so, with the reason, in place of the
+page.</p>
+</chapter>
+
+<chapter id="tabs" name="Tabs and windows" keywords="tab window new close home page">
+<ul>
+  <li><b>New Tab</b> <kbd>⌘T</kbd>, or the <b>+</b> button at the end of
+    the address field, opens a tab with the home page, DuckDuckGo. Click a
+    tab to go to it.</li>
+  <li>A link that a page opens in a new window opens in a new tab instead.
+    A sign-in window that a site opens closes by itself when it is
+    done.</li>
+  <li><b>Close Tab</b> <kbd>⌘W</kbd> closes the tab you are looking at.
+    Closing the last tab closes the window, and closing the last window
+    quits Browser.</li>
+  <li>Closing a tab or a window ends its page at once, so a video or song
+    playing in it stops.</li>
+</ul>
+</chapter>
+
+<chapter id="downloads" name="Downloading files" keywords="download save file">
+<p>A link to a file downloads it to your <b>Downloads</b> folder. The
+status line at the bottom of the window shows how far it has got, and then
+where it went, or why it failed.</p>
+</chapter>
+
+<chapter id="camera" name="Camera and microphone" keywords="camera microphone webcam video call permission allow">
+<p>When a site wants your camera or microphone, for a video call for
+example, Browser asks first: <b>Allow</b> or <b>Don't Allow</b>.</p>
+<ul>
+  <li>It asks once for each site, and once for each kind: the camera, the
+    microphone, or both.</li>
+  <li>Your answer lasts until you quit Browser. To be asked again, quit
+    Browser and open it again.</li>
+  <li>Sharing your screen is asked about by NextBSD itself, not by
+    Browser.</li>
+</ul>
+</chapter>
+
+<chapter id="web-apps" name="Websites in the Dock" keywords="web app dock add application site">
+<p><b>Browser › Add to Dock…</b> makes the site you are looking at an app
+of its own, kept in the Dock. Browser suggests a name and an icon from the
+site; change the name if you like and click <b>Add</b>.</p>
+<ul>
+  <li>The app is put in the <b>Applications</b> folder in your home
+    folder.</li>
+  <li>It opens the site in a plain window: no tabs, no address field. A
+    window the site opens gets a window of its own.</li>
+  <li>It keeps its own sign-ins, apart from Browser's, so you sign in to
+    the site once more in it.</li>
+  <li>In the app, <b>Open in Browser</b> <kbd>⌘O</kbd> opens the page in
+    Browser, and <b>New Window</b> <kbd>⌘N</kbd> opens the site again.</li>
+</ul>
+<p>Only a website, with an address starting http or https, can be added.</p>
+</chapter>
+
+<chapter id="trouble" name="If something doesn't work" keywords="problem error failed load could not open">
+<ul>
+  <li><b>“Could not open this page”</b>: the page couldn't be loaded. The
+    reason is shown under it. Check the address, and that this computer is
+    on the network, then click <b>Reload</b>.</li>
+  <li><b>A page says it can't use your camera or microphone</b>: you may
+    have clicked <b>Don't Allow</b>. Browser remembers that until it quits;
+    quit it and open the page again to be asked again.</li>
+  <li><b>“Download of … failed”</b> in the status line: the download
+    stopped, with the reason after it. Click the link again to start
+    over.</li>
+  <li><b>Add to Dock</b> says only a website can be added: the page isn't
+    on the web, such as a file on this computer. Another message means the
+    app couldn't be made in your Applications folder; it says what
+    failed.</li>
+  <li><b>Typing something opens a search instead of a site</b>: type the
+    whole address, with its dot, such as <code>example.com</code>, or
+    starting with <code>https://</code>.</li>
+</ul>
+</chapter>
+</document>
