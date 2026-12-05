@@ -89,6 +89,21 @@ static NSString *siteOfOrigin(NSString *origin)
     return allow;
 }
 
+/* nextbsd/apps-browser#8: the tab's window or the tab itself is closing.
+ * The WebView isn't necessarily freed with it (something can still hold
+ * it), and until it is, its page keeps running: a video's sound played on
+ * until the last window closed. End the page now: stop it, replace it with
+ * an empty one (which stops its scripts and media), and disconnect it. */
+- (void)close
+{
+    if (_closed) return;
+    _closed = YES;
+    [_webView setFrameLoadDelegate:nil];
+    [_webView setUIDelegate:nil];
+    [_webView stopLoading:nil];
+    [_webView loadHTMLString:@"" baseURL:@"about:blank"];
+}
+
 - (void)dealloc
 {
     [_webView setFrameLoadDelegate:nil];
