@@ -124,6 +124,36 @@ static NSString *siteOfOrigin(NSString *origin)
     [_controller tabDidChangeState:self];
 }
 
+/* nextbsd/nextbsd#800: pressing Return in a form's text field takes WebKit's
+ * implicit-submission path, and on pages whose submit handler adds a field
+ * to the form (GitHub's sign-in) that path aborts the web process: the page
+ * freezes and nothing is sent. A mouse click on the same button works. So,
+ * when the page hasn't handled Return itself, stop the implicit submission
+ * and press the form's default button on the next turn of the event loop,
+ * exactly as a click would. Installed once per page. */
+static NSString *const BrowserReturnSubmitsLikeClick =
+  @"(function(){"
+   "if(window.__nextbsdReturnSubmit)return;window.__nextbsdReturnSubmit=1;"
+   "var T={text:1,password:1,email:1,search:1,tel:1,url:1,number:1,date:1,"
+   "time:1,month:1,week:1,'datetime-local':1};"
+   "window.addEventListener('keydown',function(e){"
+    "if(e.defaultPrevented||e.isComposing||e.key!=='Enter'||e.shiftKey||"
+       "e.altKey||e.ctrlKey||e.metaKey)return;"
+    "var t=e.target;"
+    "if(!t||t.tagName!=='INPUT'||!T[(t.type||'text').toLowerCase()])return;"
+    "var f=t.form;if(!f)return;"
+    "var b=null,n=0,i,el;"
+    "for(i=0;i<f.elements.length;i++){el=f.elements[i];"
+     "if(!b&&(el.type==='submit'||el.type==='image'))b=el;"
+     "if(el.tagName==='INPUT'&&T[(el.type||'text').toLowerCase()])n++;}"
+    "if(!b&&n>1)return;"
+    "e.preventDefault();"
+    "setTimeout(function(){"
+     "if(b){if(!b.disabled)b.click();}"
+     "else if(f.requestSubmit)f.requestSubmit();else f.submit();},0);"
+   "},false);"
+  "})();";
+
 /* ---- WebFrameLoadDelegate ---- */
 
 - (void)webView:(WebView *)s didStartProvisionalLoadForFrame:(id)f
@@ -132,6 +162,14 @@ static NSString *siteOfOrigin(NSString *origin)
     _loading = YES;
     _progress = 0.0;
     [_controller tabDidChangeState:self];
+}
+
+/* As soon as the new page is in place, and again when it has loaded (the
+ * script installs itself once): see BrowserReturnSubmitsLikeClick. */
+- (void)webView:(WebView *)s didCommitLoadForFrame:(id)f
+{
+    (void)f;
+    [s evaluateJavaScript:BrowserReturnSubmitsLikeClick completionHandler:nil];
 }
 
 - (void)webView:(WebView *)s didChangeProgress:(double)p
@@ -158,6 +196,7 @@ static NSString *siteOfOrigin(NSString *origin)
 - (void)webView:(WebView *)s didFinishLoadForFrame:(id)f
 {
     (void)f;
+    [s evaluateJavaScript:BrowserReturnSubmitsLikeClick completionHandler:nil];
     _loading = NO;
     _progress = 1.0;
     if (![_title length] || [_title isEqualToString:@"New Tab"]) {
