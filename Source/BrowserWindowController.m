@@ -203,6 +203,7 @@ static NSMutableArray *sWindows = nil;
         [_window performClose:nil];
         return;
     }
+    [tab close];
     [_tabView removeTabViewItem:[tab tabViewItem]];
     [_tabs removeObject:tab];
     [self tabDidChangeState:nil];
@@ -338,6 +339,8 @@ static NSMutableArray *sWindows = nil;
 - (void)windowWillClose:(NSNotification *)n
 {
     (void)n;
+    /* Its pages end with the window (apps-browser#8). */
+    [_tabs makeObjectsPerformSelector:@selector(close)];
     [sWindows removeObject:self];
     if ([sWindows count] == 0)
         [NSApp terminate:nil];

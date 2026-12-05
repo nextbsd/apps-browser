@@ -12,6 +12,7 @@
 @interface BrowserTab : NSObject <WebFrameLoadDelegate, WebUIDelegate, WebDownloadDelegate>
 {
     WebView                *_webView;
+    BOOL                    _closed;
     NSTabViewItem          *_item;
     NSString               *_title;
     double                  _progress;
@@ -21,6 +22,8 @@
 
 - (id)initWithController:(BrowserWindowController *)controller;
 - (WebView *)webView;
+/* End the page: the tab or its window is closing. */
+- (void)close;
 - (NSTabViewItem *)tabViewItem;
 - (NSString *)title;
 - (double)progress;
