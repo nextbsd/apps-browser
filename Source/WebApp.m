@@ -360,21 +360,53 @@ static NSString *WAMakeBundle(NSString *name, NSString *url, NSImage *icon, NSSt
     return path;
 }
 
+/* The Add to Dock panel's spacing, as an alert's: the theme's
+   AppearanceMetrics.h (nextbsd/nextbsd#871). */
+#define WAPanelWidth 420.0
+#define WAMargin 24.0		/* METRICS_CONTENT_SIDE_MARGIN, METRICS_ICON_TOP */
+#define WABottomMargin 20.0	/* METRICS_CONTENT_BOTTOM_MARGIN */
+#define WAIconSide 64.0		/* METRICS_ICON_SIDE */
+#define WATextLeft 104.0	/* METRICS_TEXT_LEFT */
+#define WATextWidth (WAPanelWidth - WATextLeft - WAMargin)
+#define WAFieldHeight 22.0	/* METRICS_TEXT_INPUT_FIELD_HEIGHT */
+#define WAButtonWidth 100.0	/* METRICS_BUTTON_MIN_WIDTH */
+#define WAButtonHeight 20.0	/* METRICS_BUTTON_HEIGHT */
+#define WAButtonGap 12.0	/* METRICS_BUTTON_HORIZ_INTERSPACE */
+#define WALabelGap 8.0		/* METRICS_SPACE_8 */
+#define WAGroupGap 20.0		/* METRICS_SPACE_20 */
+/* The label, the site under it, the field, then the buttons. */
+#define WAPanelHeight (WAMargin + 22 + WALabelGap + 18 + WALabelGap \
+                       + WAFieldHeight + WAGroupGap + WAButtonHeight \
+                       + WABottomMargin)
+
 /* The Add to Dock panel: the icon, the name, Cancel and Add. Returns the
    name, or nil if cancelled. */
 static NSString *WAAskName(NSString *name, NSImage *icon, NSString *url)
 {
-    NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 420, 150)
+    NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, WAPanelWidth,
+                                                                     WAPanelHeight)
                                                 styleMask:NSTitledWindowMask
                                                   backing:NSBackingStoreBuffered
                                                     defer:NO];
     NSView *cv = [panel contentView];
-    NSImageView *iv = [[[NSImageView alloc] initWithFrame:NSMakeRect(20, 62, 64, 64)] autorelease];
-    NSTextField *label = [[[NSTextField alloc] initWithFrame:NSMakeRect(100, 104, 300, 22)] autorelease];
-    NSTextField *site = [[[NSTextField alloc] initWithFrame:NSMakeRect(100, 84, 300, 18)] autorelease];
-    NSTextField *field = [[[NSTextField alloc] initWithFrame:NSMakeRect(100, 56, 300, 24)] autorelease];
-    NSButton *add = [[[NSButton alloc] initWithFrame:NSMakeRect(310, 12, 90, 28)] autorelease];
-    NSButton *cancel = [[[NSButton alloc] initWithFrame:NSMakeRect(212, 12, 90, 28)] autorelease];
+    NSImageView *iv = [[[NSImageView alloc] initWithFrame:
+        NSMakeRect(WAMargin, WAPanelHeight - WAMargin - WAIconSide,
+                   WAIconSide, WAIconSide)] autorelease];
+    NSTextField *label = [[[NSTextField alloc] initWithFrame:
+        NSMakeRect(WATextLeft, WAPanelHeight - WAMargin - 22,
+                   WATextWidth, 22)] autorelease];
+    NSTextField *site = [[[NSTextField alloc] initWithFrame:
+        NSMakeRect(WATextLeft, WAPanelHeight - WAMargin - 22 - WALabelGap - 18,
+                   WATextWidth, 18)] autorelease];
+    NSTextField *field = [[[NSTextField alloc] initWithFrame:
+        NSMakeRect(WATextLeft, WABottomMargin + WAButtonHeight + WAGroupGap,
+                   WATextWidth, WAFieldHeight)] autorelease];
+    NSButton *add = [[[NSButton alloc] initWithFrame:
+        NSMakeRect(WAPanelWidth - WAMargin - WAButtonWidth, WABottomMargin,
+                   WAButtonWidth, WAButtonHeight)] autorelease];
+    NSButton *cancel = [[[NSButton alloc] initWithFrame:
+        NSMakeRect(WAPanelWidth - WAMargin - 2 * WAButtonWidth - WAButtonGap,
+                   WABottomMargin, WAButtonWidth, WAButtonHeight)] autorelease];
     NSInteger answer;
     NSString *result = nil;
 
@@ -387,7 +419,7 @@ static NSString *WAAskName(NSString *name, NSImage *icon, NSString *url)
     }
     [label setStringValue:@"Add this website to the Dock as an app:"];
     [site setStringValue:[[NSURL URLWithString:url] host] ?: url];
-    [site setFont:[NSFont systemFontOfSize:10.0]];
+    [site setFont:[NSFont systemFontOfSize:11.0]];	/* small print */
     [field setStringValue:name];
     [add setTitle:@"Add"];
     [add setKeyEquivalent:@"\r"];
