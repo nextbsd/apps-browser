@@ -140,6 +140,7 @@ int main(int argc, const char **argv)
 {
     /* A web app runs Browser's newest code (WebApp.h). */
     WAUpdateExecutable(argc, (char **)argv);
+    WARepairWebApps();
 
     NSAutoreleasePool *pool = [NSAutoreleasePool new];
     NSApplication *app = [NSApplication sharedApplication];

@@ -6,7 +6,9 @@
  * site an app of its own, as Safari does on macOS.
  *
  * A web app is a bundle in ~/Applications, <Name>.app:
- *   <Name>                          a copy of Browser's executable
+ *   <Name>                          a copy of Browser's executable (or, from a
+ *                                   Browser built for each architecture, its
+ *                                   launcher, with <cpu>-freebsd/ beside it)
  *   Resources/Info-gnustep.plist    NSExecutable, NSIcon, CFBundleName,
  *                                   CFBundleIdentifier org.nextbsd.webapp.*,
  *                                   NBWebAppURL (the site), NBWebAppBrowser
@@ -30,10 +32,14 @@ BOOL WAIsWebApp(void);
 NSString *WAStartURL(void);
 NSString *WAName(void);
 
-/* A web app whose Browser has been updated copies Browser's executable
+/* A web app whose Browser has been updated copies Browser's programs
    over its own and starts again, so it never runs old code. Call first
    thing in main(). */
 void WAUpdateExecutable(int argc, char **argv);
+
+/* Browser, as it starts: make web apps left without a program for this
+   computer start again (nextbsd/nextbsd#893). */
+void WARepairWebApps(void);
 
 /* File → Add to Dock…: ask for the name (and show the site's icon), make
    the web app for `view`'s page and keep it in the Dock. */
