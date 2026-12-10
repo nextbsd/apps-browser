@@ -7,7 +7,9 @@
 #import <WebKit/WebKit.h>
 
 #include <sys/stat.h>
+#include <sys/utsname.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -35,7 +37,7 @@ NSString *WAName(void)
 }
 
 /* The Browser.app a web app came from, or the usual places. */
-static NSString *WABrowserExecutable(void)
+static NSString *WABrowserBundle(void)
 {
     NSMutableArray *candidates = [NSMutableArray array];
     NSString *from = [WAInfo() objectForKey:@"NBWebAppBrowser"];
@@ -48,49 +50,165 @@ static NSString *WABrowserExecutable(void)
     [candidates addObject:@"/Local/Applications/Browser.app"];
     [candidates addObject:@"/System/Applications/Browser.app"];
     for (NSString *b in candidates) {
-        NSString *exe = [b stringByAppendingPathComponent:@"Browser"];
-        if ([fm isExecutableFileAtPath:exe])
-            return exe;
+        if ([fm isExecutableFileAtPath:[b stringByAppendingPathComponent:@"Browser"]])
+            return b;
     }
     return nil;
+}
+
+/* ---- A web app's programs (nextbsd/nextbsd#893) ----
+   Software builds Browser for each architecture NextBSD runs on
+   (nextbsd/nextbsd#839). Browser.app/Browser is then a launcher script
+   that starts <cpu>-freebsd/ng-gnu-gnu/<its own name> beside it, so a web
+   app made from that Browser holds the same: the launcher and the binaries,
+   under the web app's name. Otherwise Browser.app/Browser is the program
+   and the web app holds a copy of it. */
+
+static NSString *WAThisCPU(void)
+{
+    struct utsname u;
+
+    if (uname(&u) == 0 && (!strcmp(u.machine, "arm64") || !strcmp(u.machine, "aarch64")))
+        return @"aarch64";
+    return @"x86_64";
+}
+
+/* Where a bundle keeps the program for one architecture. */
+static NSString *WACPUProgram(NSString *bundle, NSString *cpu, NSString *name)
+{
+    return [bundle stringByAppendingPathComponent:
+               [NSString stringWithFormat:@"%@-freebsd/ng-gnu-gnu/%@", cpu, name]];
+}
+
+static BOOL WAIsBinary(NSString *path)
+{
+    char magic[4];
+    int fd = open([path fileSystemRepresentation], O_RDONLY);
+    BOOL yes = fd >= 0 && read(fd, magic, 4) == 4 && !memcmp(magic, "\177ELF", 4);
+
+    if (fd >= 0)
+        close(fd);
+    return yes;
+}
+
+/* Make to a copy of from, unless it is one. Copied beside, then renamed
+   over: a running program can be replaced by rename, not written. */
+static BOOL WACopyProgram(NSString *from, NSString *to, BOOL *changed)
+{
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *next = [NSString stringWithFormat:@"%@.new-%d", to, getpid()];
+
+    if ([fm contentsEqualAtPath:to andPath:from])
+        return YES;
+    if ([fm createDirectoryAtPath:[to stringByDeletingLastPathComponent]
+            withIntermediateDirectories:YES attributes:nil error:NULL]
+        && [fm copyPath:from toPath:next handler:nil]
+        && chmod([next fileSystemRepresentation], 0755) == 0
+        && rename([next fileSystemRepresentation], [to fileSystemRepresentation]) == 0) {
+        *changed = YES;
+        return YES;
+    }
+    unlink([next fileSystemRepresentation]);
+    return NO;
+}
+
+/* Give the web app at path (its program called name) browser's programs.
+   NO, with the one it starts by left alone, when browser has none for this
+   computer or they can't be copied. *changed: anything was copied. */
+static BOOL WACopyPrograms(NSString *browser, NSString *path, NSString *name, BOOL *changed)
+{
+    NSArray *cpus = [NSArray arrayWithObjects:@"x86_64", @"aarch64", nil];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *start = [browser stringByAppendingPathComponent:@"Browser"];
+    NSString *mine = WAThisCPU();
+    BOOL binary = WAIsBinary(start);
+
+    *changed = NO;
+    if (binary) {
+        NSString *own = WACPUProgram(path, mine, name);
+
+        /* One program. A web app with one for each architecture, from a
+           Browser that had them, keeps its launcher and the other one. */
+        return WACopyProgram(start, [fm fileExistsAtPath:own] ? own
+                                 : [path stringByAppendingPathComponent:name], changed);
+    }
+    if (!WAIsBinary(WACPUProgram(browser, mine, @"Browser")))
+        return NO;
+    for (NSString *cpu in cpus) {
+        NSString *from = WACPUProgram(browser, cpu, @"Browser");
+
+        if (WAIsBinary(from) && !WACopyProgram(from, WACPUProgram(path, cpu, name), changed))
+            return NO;
+    }
+    /* The launcher last: it needs the others. */
+    return WACopyProgram(start, [path stringByAppendingPathComponent:name], changed);
 }
 
 void WAUpdateExecutable(int argc, char **argv)
 {
     NSAutoreleasePool *pool = [NSAutoreleasePool new];
-    NSFileManager *fm = [NSFileManager defaultManager];
-    NSString *me, *browser, *next;
+    NSString *path, *name, *browser;
+    BOOL changed = NO;
 
     (void)argc;
     if (!WAIsWebApp()) { [pool release]; return; }
-    me = [[NSBundle mainBundle] executablePath];
-    browser = WABrowserExecutable();
-    if (![me length] || ![browser length]
-        || [fm contentsEqualAtPath:me andPath:browser]) {
-        [pool release];
-        return;
-    }
-    /* Copy beside, then rename over: a running executable can be replaced
-       by rename, not written. */
-    next = [me stringByAppendingString:@".new"];
-    [fm removeFileAtPath:next handler:nil];
-    if ([fm copyPath:browser toPath:next handler:nil]
-        && chmod([next fileSystemRepresentation], 0755) == 0
-        && rename([next fileSystemRepresentation], [me fileSystemRepresentation]) == 0) {
+    path = [[NSBundle mainBundle] bundlePath];
+    name = [WAInfo() objectForKey:@"NSExecutable"];
+    browser = WABrowserBundle();
+    if ([path length] && [name length] && [browser length]
+        && WACopyPrograms(browser, path, name, &changed) && changed) {
+        NSString *start = [path stringByAppendingPathComponent:name];
+
         NSLog(@"%@: updated from %@", WAName(), browser);
-        execv([me fileSystemRepresentation], argv);
+        execv([start fileSystemRepresentation], argv);
         NSLog(@"%@: can't start again: %s", WAName(), strerror(errno));
+    }
+    [pool release];
+}
+
+/* Browsers before nextbsd/nextbsd#893 copied the launcher alone into web
+   apps, which then couldn't start and so couldn't update themselves:
+   Browser gives them its programs. */
+void WARepairWebApps(void)
+{
+    NSAutoreleasePool *pool = [NSAutoreleasePool new];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *apps = [[NSSearchPathForDirectoriesInDomains(NSApplicationDirectory,
+                          NSUserDomainMask, YES) lastObject] copy];
+
+    [apps autorelease];
+    if (WAIsWebApp() || ![apps length]) { [pool release]; return; }
+    for (NSString *file in [fm contentsOfDirectoryAtPath:apps error:NULL]) {
+        NSString *path = [apps stringByAppendingPathComponent:file], *name, *start;
+        NSDictionary *info;
+        BOOL changed = NO;
+
+        if (![[file pathExtension] isEqualToString:@"app"])
+            continue;
+        info = [NSDictionary dictionaryWithContentsOfFile:
+                   [path stringByAppendingPathComponent:@"Resources/Info-gnustep.plist"]];
+        name = [info objectForKey:@"NSExecutable"];
+        if (![[info objectForKey:@"NBWebAppURL"] length] || ![name length]
+            || ![name isEqualToString:[name lastPathComponent]])
+            continue;
+        start = [path stringByAppendingPathComponent:name];
+        if (![fm fileExistsAtPath:start] || WAIsBinary(start)
+            || [fm fileExistsAtPath:WACPUProgram(path, WAThisCPU(), name)])
+            continue;
+        if (WACopyPrograms([[NSBundle mainBundle] bundlePath], path, name, &changed))
+            NSLog(@"web app %@ repaired", path);
     }
     [pool release];
 }
 
 void WAOpenInBrowser(NSString *url)
 {
-    NSString *exe = WABrowserExecutable();
+    NSString *browser = WABrowserBundle();
 
-    if (![url length] || !exe)
+    if (![url length] || !browser)
         return;
-    [NSTask launchedTaskWithLaunchPath:exe arguments:[NSArray arrayWithObject:url]];
+    [NSTask launchedTaskWithLaunchPath:[browser stringByAppendingPathComponent:@"Browser"]
+                             arguments:[NSArray arrayWithObject:url]];
 }
 
 /* ---- Add to Dock ---- */
@@ -307,9 +425,10 @@ static NSString *WAMakeBundle(NSString *name, NSString *url, NSImage *icon, NSSt
     NSFileManager *fm = [NSFileManager defaultManager];
     NSString *apps = [[NSSearchPathForDirectoriesInDomains(NSApplicationDirectory,
                           NSUserDomainMask, YES) lastObject] copy];
-    NSString *base = WASafeName(name), *path, *exe, *res;
+    NSString *base = WASafeName(name), *path, *res;
     NSMutableDictionary *info;
     NSData *tiff;
+    BOOL changed;
     int n = 1;
 
     [apps autorelease];
@@ -331,9 +450,7 @@ static NSString *WAMakeBundle(NSString *name, NSString *url, NSImage *icon, NSSt
         *why = [NSString stringWithFormat:@"Can't create %@.", path];
         return nil;
     }
-    exe = [path stringByAppendingPathComponent:base];
-    if (![fm copyPath:[[NSBundle mainBundle] executablePath] toPath:exe handler:nil]
-        || chmod([exe fileSystemRepresentation], 0755) != 0) {
+    if (!WACopyPrograms([[NSBundle mainBundle] bundlePath], path, base, &changed)) {
         *why = @"Can't copy Browser into the new app.";
         return nil;
     }
