@@ -6,6 +6,7 @@
 #import "BrowserWindowController.h"
 #import "BrowserTab.h"
 #import "WebApp.h"
+#import "BrowserFeatures.h"
 
 #define BAR_HEIGHT   34.0
 #define STATUS_HEIGHT 18.0
@@ -98,6 +99,7 @@ static NSMutableArray *sWindows = nil;
         action:@selector(newTab:)];
     [plus setAutoresizingMask:NSViewMinXMargin];
     [_barView addSubview:plus];
+    BFInstallToolbarItems(self, _barView, _urlField);   /* Downloads */
 
     /* Progress bar sits flush along the bottom edge of the control bar. */
     _progress = [[NSProgressIndicator alloc]
@@ -359,6 +361,7 @@ static NSMutableArray *sWindows = nil;
             [_window makeFirstResponder:[cur webView]];
     }
     [self tabDidChangeState:nil];
+    BFTabDidSwitch(self);   /* the find bar follows (FindBar.h) */
 }
 
 /* ---- NSWindow delegate ---- */

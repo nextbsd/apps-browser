@@ -6,6 +6,7 @@
 #import <AppKit/AppKit.h>
 #import "BrowserWindowController.h"
 #import "WebApp.h"
+#import "BrowserFeatures.h"
 
 @interface AppDelegate : NSObject
 { NSString *_startURL; BOOL _headless; NSString *_shotPath; }
@@ -35,6 +36,7 @@ static NSMenu *buildMenu(void)
 
     [menu addItemWithTitle:@"Add to Dock\u2026" action:@selector(addToDock:) keyEquivalent:@""];
     [menu addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"];
+    BFAddMenuItems(menu);   /* Find, View, Window › Downloads (BrowserFeatures.h) */
     return [menu autorelease];
 }
 
