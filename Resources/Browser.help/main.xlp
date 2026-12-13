@@ -28,7 +28,6 @@ status line at the bottom.</p>
     <tr><td><kbd>⇧⌘H</kbd></td><td>Home page</td></tr>
     <tr><td><kbd>⇧⌘T</kbd></td><td>Reopen the tab you closed last</td></tr>
     <tr><td><kbd>⌘D</kbd></td><td>Add a bookmark</td></tr>
-    <tr><td><kbd>⇧⌘B</kbd></td><td>Show or hide the bookmarks bar</td></tr>
     <tr><td><kbd>⌘Y</kbd> <kbd>⌥⌘B</kbd></td><td>History, Bookmarks</td></tr>
   </table>
   <related>
@@ -84,19 +83,14 @@ page.</p>
 </ul>
 </chapter>
 
-<chapter id="bookmarks" name="Bookmarks" keywords="bookmark favorite favourite star bar folder import safari firefox chrome">
+<chapter id="bookmarks" name="Bookmarks" keywords="bookmark favorite favourite star folder menu import safari firefox chrome">
 <p>To keep a page, click <b>☆</b> at the end of the address field, or
 choose <b>Bookmarks › Add Bookmark…</b> <kbd>⌘D</kbd>. Change the name if
 you like, choose a folder, and click <b>Add</b>. The star is filled in,
 ★, on a page you have bookmarked.</p>
 <ul>
-  <li>Bookmarks in the <b>Bookmarks Bar</b> folder are on the bar under
-    the address field; click one to open it. A folder on the bar opens as
-    a menu. <b>View › Show Bookmarks Bar</b> <kbd>⇧⌘B</kbd>
-    shows or hides the bar.</li>
-  <li>The <b>Bookmarks</b> menu lists the bookmarks in the <b>Bookmarks
-    Menu</b> folder, with folders as submenus, and the bar's in its
-    <b>Bookmarks Bar</b> submenu.</li>
+  <li>The <b>Bookmarks</b> menu lists your bookmarks, with folders as
+    submenus. Choose one to open it.</li>
   <li><b>Bookmarks › Show All Bookmarks</b> <kbd>⌥⌘B</kbd> opens the
     Bookmarks and History window. Pick a folder on the left. Double-click
     a bookmark, or press <kbd>Return</kbd>, to open it. <b>Rename</b>,

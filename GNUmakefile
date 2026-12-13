@@ -15,7 +15,7 @@ Browser_OBJC_FILES = \
 	Source/PageZoom.m \
 	Source/ContextMenu.m \
 	Source/Bookmarks.m \
-	Source/BookmarksBar.m \
+	Source/BookmarkStar.m \
 	Source/BookmarksHistoryMenus.m \
 	Source/History.m \
 	Source/LibraryWindow.m \

@@ -84,7 +84,6 @@ static NSMutableDictionary *cleanFolder(id plist, NSString *title)
 - (void)_rebuildURLs
 {
     [_urls removeAllObjects];
-    [self _collectURLs:[self bar]];
     [self _collectURLs:[self menu]];
 }
 
@@ -111,12 +110,18 @@ static NSMutableDictionary *cleanFolder(id plist, NSString *title)
         plist = nil;
     _root = [[NSMutableDictionary alloc] init];
     [_root setObject:[NSNumber numberWithInt:1] forKey:@"Version"];
-    [_root setObject:cleanFolder([plist objectForKey:@"BookmarksBar"], @"Bookmarks Bar")
-              forKey:@"BookmarksBar"];
     [_root setObject:cleanFolder([plist objectForKey:@"BookmarksMenu"], @"Bookmarks Menu")
               forKey:@"BookmarksMenu"];
-    [[self bar] setObject:@"Bookmarks Bar" forKey:BHTitle];
     [[self menu] setObject:@"Bookmarks Menu" forKey:BHTitle];
+    /* Browser had a bookmarks bar, with its own folder. Bookmarks saved
+       there move to the top of the Bookmarks Menu, once. */
+    if ([plist objectForKey:@"BookmarksBar"]) {
+        NSArray *old = [cleanFolder([plist objectForKey:@"BookmarksBar"], @"Bookmarks Bar")
+                           objectForKey:BHChildren];
+        [[[self menu] objectForKey:BHChildren] replaceObjectsInRange:NSMakeRange(0, 0)
+                                                 withObjectsFromArray:old];
+        [self _changed];
+    }
     [self _rebuildURLs];
     return self;
 }
@@ -141,7 +146,6 @@ static NSMutableDictionary *cleanFolder(id plist, NSString *title)
         postNotificationName:BHBookmarksDidChangeNotification object:self];
 }
 
-- (NSMutableDictionary *)bar  { return [_root objectForKey:@"BookmarksBar"]; }
 - (NSMutableDictionary *)menu { return [_root objectForKey:@"BookmarksMenu"]; }
 
 - (void)_folders:(NSDictionary *)folder depth:(int)depth into:(NSMutableArray *)a
@@ -156,7 +160,6 @@ static NSMutableDictionary *cleanFolder(id plist, NSString *title)
 - (NSArray *)allFolders
 {
     NSMutableArray *a = [NSMutableArray array];
-    [self _folders:[self bar] depth:0 into:a];
     [self _folders:[self menu] depth:0 into:a];
     return a;
 }
@@ -177,8 +180,7 @@ static NSMutableDictionary *cleanFolder(id plist, NSString *title)
 
 - (NSMutableDictionary *)parentOfItem:(NSDictionary *)item
 {
-    NSMutableDictionary *p = [self _parentOf:item in:[self bar]];
-    return p ? p : [self _parentOf:item in:[self menu]];
+    return [self _parentOf:item in:[self menu]];
 }
 
 - (BOOL)isItem:(NSDictionary *)item insideFolder:(NSDictionary *)folder
@@ -212,7 +214,6 @@ static NSMutableDictionary *cleanFolder(id plist, NSString *title)
     NSMutableArray *a = [NSMutableArray array];
     if (![text length])
         return a;
-    [self _matching:text in:[self bar] into:a];
     [self _matching:text in:[self menu] into:a];
     return a;
 }
@@ -223,7 +224,7 @@ static NSMutableDictionary *cleanFolder(id plist, NSString *title)
     NSMutableDictionary *b;
     if (![url length])
         return nil;
-    if (!folder) folder = [self bar];
+    if (!folder) folder = [self menu];
     b = [NSMutableDictionary dictionaryWithObjectsAndKeys:
             [title length] ? title : url, BHTitle, url, BHURL, nil];
     [[folder objectForKey:BHChildren] addObject:b];
@@ -245,7 +246,7 @@ static NSMutableDictionary *cleanFolder(id plist, NSString *title)
     title = [title stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (![title length] || [title isEqualToString:[item objectForKey:BHTitle]])
         return;
-    if (item == [self bar] || item == [self menu])
+    if (item == [self menu])
         return;
     [item setObject:title forKey:BHTitle];
     [self _changed];
@@ -531,8 +532,12 @@ static void runAddBookmarkPanel(NSString *title, NSString *url, NSWindow *parent
         if ([[folders objectAtIndex:i] objectForKey:@"Folder"] == lastFolder)
             [folder selectItemAtIndex:i];
     }
-    if (!lastFolder)
-        [folder selectItemAtIndex:0];
+    if (!lastFolder) {
+        /* New bookmarks go in the Bookmarks Menu folder by default. */
+        for (i = 0; i < n; i++)
+            if ([[folders objectAtIndex:i] objectForKey:@"Folder"] == [store menu])
+                [folder selectItemAtIndex:i];
+    }
 
     add = [[[NSButton alloc] initWithFrame:
         NSMakeRect(ABWidth - ABMargin - ABButtonW, ABBottom, ABButtonW, ABButtonH)] autorelease];
@@ -562,7 +567,7 @@ static void runAddBookmarkPanel(NSString *title, NSString *url, NSWindow *parent
     if (answer == NSModalResponseStop || answer == NSModalResponseOK) {
         NSInteger sel = [folder indexOfSelectedItem];
         NSMutableDictionary *f = (sel >= 0 && sel < n)
-            ? [[folders objectAtIndex:sel] objectForKey:@"Folder"] : [store bar];
+            ? [[folders objectAtIndex:sel] objectForKey:@"Folder"] : [store menu];
         NSString *t = [[name stringValue] stringByTrimmingCharactersInSet:
                           [NSCharacterSet whitespaceAndNewlineCharacterSet]];
         lastFolder = f;   /* identity only, for the next time */

@@ -5,7 +5,6 @@
  * Bookmarks (nextbsd/nextbsd#916), in ~/Library/Browser/Bookmarks.plist:
  *
  *   { Version = 1;
- *     BookmarksBar  = { Title = "Bookmarks Bar";  Children = ( item, ... ); };
  *     BookmarksMenu = { Title = "Bookmarks Menu"; Children = ( item, ... ); }; }
  *
  * An item is a bookmark, { Title; URL; }, or a folder, { Title; Children; }.
@@ -31,10 +30,9 @@ BOOL BHIsFolder(NSDictionary *item);
 
 + (BHBookmarks *)sharedBookmarks;
 
-- (NSMutableDictionary *)bar;
 - (NSMutableDictionary *)menu;
 
-/* Every folder, the bar and the menu first of their trees, as
+/* Every folder, the Bookmarks Menu first, as
    { Folder = folder; Depth = NSNumber; }. */
 - (NSArray *)allFolders;
 - (NSMutableDictionary *)parentOfItem:(NSDictionary *)item;
