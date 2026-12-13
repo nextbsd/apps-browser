@@ -21,6 +21,7 @@ static NSMenu *buildMenu(void)
 
     [menu addItemWithTitle:@"New Window" action:@selector(newWindow:) keyEquivalent:@"n"];
     [menu addItemWithTitle:@"New Tab"    action:@selector(newTab:)    keyEquivalent:@"t"];
+    [menu addItemWithTitle:@"Open Location\u2026" action:@selector(focusURLField:) keyEquivalent:@"l"];
     [menu addItemWithTitle:@"Close Tab"  action:@selector(closeTab:)  keyEquivalent:@"w"];
     [menu addItemWithTitle:@"Reload"     action:@selector(reloadOrStop:) keyEquivalent:@"r"];
     [menu addItemWithTitle:@"Back"       action:@selector(goBack:)    keyEquivalent:@"["];

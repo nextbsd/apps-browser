@@ -19,6 +19,7 @@
     BOOL                    _loading;
     BrowserWindowController *_controller;  /* unretained */
     NSString               *_typedAddress; /* typed, not yet entered */
+    BOOL                    _showingError; /* loading Browser's error page */
 }
 
 - (id)initWithController:(BrowserWindowController *)controller;

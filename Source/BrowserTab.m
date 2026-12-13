@@ -200,7 +200,10 @@ static NSString *const BrowserReturnSubmitsLikeClick =
     (void)f;
     [s evaluateJavaScript:BrowserReturnSubmitsLikeClick completionHandler:nil];
     BFPageDidCommit(self);   /* zoom, right-click menu, find */
-    BHRecordVisit(s);   /* History */
+    if (_showingError)
+        _showingError = NO;   /* Browser's own error page: not a visit */
+    else
+        BHRecordVisit(s);   /* History */
 }
 
 - (void)webView:(WebView *)s didChangeProgress:(double)p
@@ -262,6 +265,10 @@ static NSString *const BrowserReturnSubmitsLikeClick =
          "<h2 style='font-weight:600'>Could not open this page</h2>"
          "<p style='color:#666'>%@</p></body></html>",
         [e localizedDescription]];
+    /* An address that doesn't load (a typo, a server that's down) doesn't
+       go into History or the address suggestions: the commit of this
+       error page isn't recorded as a visit. */
+    _showingError = YES;
     [s loadHTMLString:html baseURL:nil];
     [self _setTitle:@"Failed to load"];
     [_controller tabDidChangeState:self];

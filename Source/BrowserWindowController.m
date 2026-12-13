@@ -14,6 +14,25 @@
 
 static NSMutableArray *sWindows = nil;
 
+/* Browser's windows: Zoom In's key equivalent is "+", which on most
+   keyboards needs Shift. Plain Command-= zooms in too, as in other
+   browsers. */
+@interface BrowserWindow : NSWindow
+@end
+
+@implementation BrowserWindow
+- (BOOL)performKeyEquivalent:(NSEvent *)e
+{
+    NSUInteger m = [e modifierFlags] & (NSCommandKeyMask | NSShiftKeyMask
+                                        | NSAlternateKeyMask | NSControlKeyMask);
+    if (m == NSCommandKeyMask
+        && [[e charactersIgnoringModifiers] isEqualToString:@"="]
+        && [NSApp sendAction:@selector(browserZoomIn:) to:nil from:self])
+        return YES;
+    return [super performKeyEquivalent:e];
+}
+@end
+
 @implementation BrowserWindowController
 
 + (BrowserWindowController *)openNewWindowWithURL:(NSString *)url
@@ -46,7 +65,7 @@ static NSMutableArray *sWindows = nil;
     _tabs = [[NSMutableArray alloc] init];
 
     NSRect content = NSMakeRect(0, 0, 1100, 800);
-    _window = [[NSWindow alloc]
+    _window = [[BrowserWindow alloc]
         initWithContentRect:content
                   styleMask:NSTitledWindowMask | NSClosableWindowMask
                           | NSMiniaturizableWindowMask | NSResizableWindowMask
@@ -55,6 +74,22 @@ static NSMutableArray *sWindows = nil;
     [_window setTitle:WAIsWebApp() ? WAName() : @"Browser"];
     [_window setDelegate:(id)self];
     [_window setAcceptsMouseMovedEvents:YES];
+
+    /* The first window opens centred in the usable part of the screen,
+       each next one down and to the right of the one before, rather than
+       all in the corner under the NeXT menu. */
+    {
+        static NSPoint next;
+        static BOOL started = NO;
+        if (!started) {
+            NSRect f;
+            [_window center];
+            f = [_window frame];
+            next = NSMakePoint(NSMinX(f), NSMaxY(f));
+            started = YES;
+        }
+        next = [_window cascadeTopLeftFromPoint:next];
+    }
 
     NSView *cv = [_window contentView];
     NSRect b = [cv bounds];
@@ -265,7 +300,14 @@ static NSMutableArray *sWindows = nil;
     (void)sender;
     NSString *u = [self _normalizeInput:[_urlField stringValue]];
     [[self _currentTab] setTypedAddress:nil];
-    if (u) [self loadURLString:u];
+    if (u) {
+        [self loadURLString:u];
+        /* The page takes the keyboard, as in other browsers, and the
+           address field shows where the tab really is from now on (an
+           address that turned into a download leaves the page as it was). */
+        [_window makeFirstResponder:[[self _currentTab] webView]];
+        [self tabDidChangeState:nil];
+    }
 }
 
 - (void)loadURLString:(NSString *)s

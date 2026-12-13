@@ -18,6 +18,7 @@ status line at the bottom.</p>
   <table>
     <tr><td><kbd>⌘N</kbd></td><td>New window</td></tr>
     <tr><td><kbd>⌘T</kbd></td><td>New tab</td></tr>
+    <tr><td><kbd>⌘L</kbd></td><td>Go to the address field</td></tr>
     <tr><td><kbd>⌘W</kbd></td><td>Close the tab</td></tr>
     <tr><td><kbd>⌘R</kbd></td><td>Reload, or stop loading</td></tr>
     <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd></td><td>Back, Forward</td></tr>
