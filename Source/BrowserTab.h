@@ -18,6 +18,7 @@
     double                  _progress;
     BOOL                    _loading;
     BrowserWindowController *_controller;  /* unretained */
+    NSString               *_typedAddress; /* typed, not yet entered */
 }
 
 - (id)initWithController:(BrowserWindowController *)controller;
@@ -29,4 +30,8 @@
 - (double)progress;
 - (BOOL)isLoading;
 - (void)loadURLString:(NSString *)s;
+/* What was typed in the address field and not entered, kept while
+ * another tab is showing (nextbsd/nextbsd#919); nil for none. */
+- (NSString *)typedAddress;
+- (void)setTypedAddress:(NSString *)s;
 @end

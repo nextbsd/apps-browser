@@ -111,6 +111,7 @@ static NSString *siteOfOrigin(NSString *origin)
     [_webView release];
     [_item release];
     [_title release];
+    [_typedAddress release];
     [super dealloc];
 }
 
@@ -119,6 +120,14 @@ static NSString *siteOfOrigin(NSString *origin)
 - (NSString *)title           { return _title; }
 - (double)progress            { return _progress; }
 - (BOOL)isLoading             { return _loading; }
+- (NSString *)typedAddress    { return _typedAddress; }
+
+- (void)setTypedAddress:(NSString *)s
+{
+    if (s == _typedAddress) return;
+    [_typedAddress release];
+    _typedAddress = [s copy];
+}
 
 - (void)loadURLString:(NSString *)s
 {
@@ -136,6 +145,7 @@ static NSString *siteOfOrigin(NSString *origin)
     if ([label length] > 24)
         label = [[label substringToIndex:22] stringByAppendingString:@"..."];
     [_item setLabel:label];
+    [[_item tabView] setNeedsDisplay:YES];   /* a tab behind shows it too */
     [_controller tabDidChangeState:self];
 }
 

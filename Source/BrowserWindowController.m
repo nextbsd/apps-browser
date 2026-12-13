@@ -257,6 +257,7 @@ static NSMutableArray *sWindows = nil;
 {
     (void)sender;
     NSString *u = [self _normalizeInput:[_urlField stringValue]];
+    [[self _currentTab] setTypedAddress:nil];
     if (u) [self loadURLString:u];
 }
 
@@ -328,9 +329,35 @@ static NSMutableArray *sWindows = nil;
 
 /* ---- NSTabView delegate ---- */
 
+/* nextbsd/nextbsd#919: the address field follows the selected tab. What
+ * was typed and not entered stays with the tab it was typed in. */
+- (void)tabView:(NSTabView *)tv willSelectTabViewItem:(NSTabViewItem *)item
+{
+    (void)tv; (void)item;
+    BrowserTab *old = [self _currentTab];
+    if (!old || ![_urlField currentEditor])
+        return;
+    NSString *typed = [_urlField stringValue];
+    NSString *u = [[old webView] mainFrameURL];
+    [old setTypedAddress:([typed length] && ![typed isEqualToString:u ? u : @""]) ? typed : nil];
+}
+
 - (void)tabView:(NSTabView *)tv didSelectTabViewItem:(NSTabViewItem *)item
 {
     (void)tv; (void)item;
+    BrowserTab *cur = [self _currentTab];
+    if (_urlField && cur) {
+        NSString *typed = [cur typedAddress];
+        NSString *u = typed ? typed : [[cur webView] mainFrameURL];
+        if ([_urlField currentEditor])
+            [_urlField abortEditing];
+        [_urlField setStringValue:u ? u : @""];
+        [cur setTypedAddress:nil];
+        if (typed || ![u length])
+            [self focusURLField:nil];
+        else
+            [_window makeFirstResponder:[cur webView]];
+    }
     [self tabDidChangeState:nil];
 }
 
