@@ -6,6 +6,7 @@
 #import "BrowserWindowController.h"
 #import "BrowserTab.h"
 #import "WebApp.h"
+#import "BookmarksHistory.h"
 
 #define BAR_HEIGHT   34.0
 #define STATUS_HEIGHT 18.0
@@ -132,6 +133,9 @@ static NSMutableArray *sWindows = nil;
     [_tabView setDelegate:(id)self];
     [cv addSubview:_tabView];
 
+    /* The star, the bookmarks bar and address suggestions. */
+    BHInstallInWindow(self, _barView, _urlField, _tabView);
+
     /* Create the first tab empty: the caller loads the start URL into it.
      * Going through -newTab: would load the home page first and that load
      * would then be cancelled, which WebKit reports as an interrupted load. */
@@ -203,6 +207,7 @@ static NSMutableArray *sWindows = nil;
         [_window performClose:nil];
         return;
     }
+    BHTabWillClose([tab webView], [tab title]);   /* Recently Closed */
     [tab close];
     [_tabView removeTabViewItem:[tab tabViewItem]];
     [_tabs removeObject:tab];
@@ -314,6 +319,7 @@ static NSMutableArray *sWindows = nil;
 
     NSString *t = [cur title];
     [_window setTitle:[t length] ? t : (WAIsWebApp() ? WAName() : @"Browser")];
+    BHWindowDidChangeState(self, u, t);   /* the star */
 }
 
 - (void)setDownloadStatus:(NSString *)status
@@ -339,6 +345,9 @@ static NSMutableArray *sWindows = nil;
 - (void)windowWillClose:(NSNotification *)n
 {
     (void)n;
+    /* Recently Closed */
+    for (BrowserTab *t in _tabs)
+        BHTabWillClose([t webView], [t title]);
     /* Its pages end with the window (apps-browser#8). */
     [_tabs makeObjectsPerformSelector:@selector(close)];
     [sWindows removeObject:self];

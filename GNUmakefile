@@ -8,12 +8,20 @@ Browser_OBJC_FILES = \
 	Source/main.m \
 	Source/BrowserWindowController.m \
 	Source/BrowserTab.m \
-	Source/WebApp.m
+	Source/WebApp.m \
+	Source/Bookmarks.m \
+	Source/BookmarksBar.m \
+	Source/BookmarksHistoryMenus.m \
+	Source/History.m \
+	Source/LibraryWindow.m \
+	Source/AddressSuggestions.m
 
 # Builds against WebKit.framework installed in /System/Library/Frameworks.
 ADDITIONAL_OBJCFLAGS += -fblocks -Wall
 
 ADDITIONAL_GUI_LIBS += -lWebKit
+# History.db (BookmarksHistory.h): the base system's SQLite.
+ADDITIONAL_GUI_LIBS += -lsqlite3
 Browser_LIBRARIES_DEPEND_UPON += -lgnustep-gui -lgnustep-base
 # gnustep-make links the blocks runtime as NextBSD names it
 # (-L/usr/lib/system -lsystem_blocks; nextbsd/nextbsd#817).
