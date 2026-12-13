@@ -6,6 +6,8 @@
 #import <AppKit/AppKit.h>
 #import "BrowserWindowController.h"
 #import "WebApp.h"
+#import "BrowserFeatures.h"
+#import "BookmarksHistory.h"
 
 @interface AppDelegate : NSObject
 { NSString *_startURL; BOOL _headless; NSString *_shotPath; }
@@ -19,6 +21,7 @@ static NSMenu *buildMenu(void)
 
     [menu addItemWithTitle:@"New Window" action:@selector(newWindow:) keyEquivalent:@"n"];
     [menu addItemWithTitle:@"New Tab"    action:@selector(newTab:)    keyEquivalent:@"t"];
+    [menu addItemWithTitle:@"Open Location\u2026" action:@selector(focusURLField:) keyEquivalent:@"l"];
     [menu addItemWithTitle:@"Close Tab"  action:@selector(closeTab:)  keyEquivalent:@"w"];
     [menu addItemWithTitle:@"Reload"     action:@selector(reloadOrStop:) keyEquivalent:@"r"];
     [menu addItemWithTitle:@"Back"       action:@selector(goBack:)    keyEquivalent:@"["];
@@ -35,6 +38,7 @@ static NSMenu *buildMenu(void)
 
     [menu addItemWithTitle:@"Add to Dock\u2026" action:@selector(addToDock:) keyEquivalent:@""];
     [menu addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"];
+    BFAddMenuItems(menu);   /* Find, View, Window › Downloads (BrowserFeatures.h) */
     return [menu autorelease];
 }
 
@@ -163,6 +167,7 @@ int main(int argc, const char **argv)
     if (shot) [d setShotPath:shot];
 
     [app setMainMenu:WAIsWebApp() ? buildWebAppMenu() : buildMenu()];
+    if (!WAIsWebApp()) BHInstallMenus([app mainMenu]);   /* Bookmarks, History */
     [app setDelegate:d];
 
     /* Create the window up front rather than waiting for

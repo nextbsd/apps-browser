@@ -18,12 +18,24 @@ status line at the bottom.</p>
   <table>
     <tr><td><kbd>⌘N</kbd></td><td>New window</td></tr>
     <tr><td><kbd>⌘T</kbd></td><td>New tab</td></tr>
+    <tr><td><kbd>⌘L</kbd></td><td>Go to the address field</td></tr>
     <tr><td><kbd>⌘W</kbd></td><td>Close the tab</td></tr>
     <tr><td><kbd>⌘R</kbd></td><td>Reload, or stop loading</td></tr>
     <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd></td><td>Back, Forward</td></tr>
+    <tr><td><kbd>⌘F</kbd></td><td>Find in the page</td></tr>
+    <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd></td><td>Zoom in, zoom out, actual size</td></tr>
+    <tr><td><kbd>⌥⌘L</kbd></td><td>Downloads</td></tr>
+    <tr><td><kbd>⇧⌘H</kbd></td><td>Home page</td></tr>
+    <tr><td><kbd>⇧⌘T</kbd></td><td>Reopen the tab you closed last</td></tr>
+    <tr><td><kbd>⌘D</kbd></td><td>Add a bookmark</td></tr>
+    <tr><td><kbd>⇧⌘B</kbd></td><td>Show or hide the bookmarks bar</td></tr>
+    <tr><td><kbd>⌘Y</kbd> <kbd>⌥⌘B</kbd></td><td>History, Bookmarks</td></tr>
   </table>
   <related>
     <ref id="tabs">Tabs and windows</ref>
+    <ref id="find">Finding words on a page</ref>
+    <ref id="bookmarks">Bookmarks</ref>
+    <ref id="history">History</ref>
     <ref id="trouble">If something doesn't work</ref>
   </related>
 </aside>
@@ -33,6 +45,11 @@ status line at the bottom.</p>
 such as <code>nextbsd.org</code> opens that site, over https; anything
 else, words with spaces or without a dot, is searched for with
 DuckDuckGo.</p>
+
+<p>As you type, a list under the address field suggests your bookmarks
+(marked ★) and pages you have visited whose name or address has what you
+typed. Click one to go there, or press <kbd>↓</kbd> and <kbd>↑</kbd> to
+pick one and <kbd>Return</kbd>; <kbd>Esc</kbd> closes the list.</p>
 
 <p><b>&lt;</b> and <b>&gt;</b> go back and forward. <b>Reload</b> loads the
 page again; while a page is loading it says <b>Stop</b>, and a thin bar
@@ -47,21 +64,147 @@ page.</p>
   <li><b>New Tab</b> <kbd>⌘T</kbd>, or the <b>+</b> button at the end of
     the address field, opens a tab with the home page, DuckDuckGo. Click a
     tab to go to it.</li>
+  <li><kbd>⌘</kbd>-click a link to open it in a new tab behind the one
+    you are reading. Right-click it for <b>Open Link in New Tab</b> and
+    <b>Open Link in New Window</b>.</li>
+  <li>Switching tabs shows that tab's address in the address field. An
+    address you started typing and didn't open waits in its tab until you
+    come back.</li>
   <li>A link that a page opens in a new window opens in a new tab instead.
     A sign-in window that a site opens closes by itself when it is
     done.</li>
   <li><b>Close Tab</b> <kbd>⌘W</kbd> closes the tab you are looking at.
     Closing the last tab closes the window, and closing the last window
     quits Browser.</li>
+  <li><b>Reopen Closed Tab</b> <kbd>⇧⌘T</kbd> opens the tab you closed
+    last again, and <b>History › Recently Closed</b> lists the others
+    closed since Browser started.</li>
   <li>Closing a tab or a window ends its page at once, so a video or song
     playing in it stops.</li>
 </ul>
 </chapter>
 
-<chapter id="downloads" name="Downloading files" keywords="download save file">
+<chapter id="bookmarks" name="Bookmarks" keywords="bookmark favorite favourite star bar folder import safari firefox chrome">
+<p>To keep a page, click <b>☆</b> at the end of the address field, or
+choose <b>Bookmarks › Add Bookmark…</b> <kbd>⌘D</kbd>. Change the name if
+you like, choose a folder, and click <b>Add</b>. The star is filled in,
+★, on a page you have bookmarked.</p>
+<ul>
+  <li>Bookmarks in the <b>Bookmarks Bar</b> folder are on the bar under
+    the address field; click one to open it. A folder on the bar opens as
+    a menu. <b>View › Show Bookmarks Bar</b> <kbd>⇧⌘B</kbd>
+    shows or hides the bar.</li>
+  <li>The <b>Bookmarks</b> menu lists the bookmarks in the <b>Bookmarks
+    Menu</b> folder, with folders as submenus, and the bar's in its
+    <b>Bookmarks Bar</b> submenu.</li>
+  <li><b>Bookmarks › Show All Bookmarks</b> <kbd>⌥⌘B</kbd> opens the
+    Bookmarks and History window. Pick a folder on the left. Double-click
+    a bookmark, or press <kbd>Return</kbd>, to open it. <b>Rename</b>,
+    <b>New Folder</b>, <b>Move Up</b>, <b>Move Down</b>, <b>Move To</b>
+    (another folder) and <b>Delete</b> (or the <kbd>Delete</kbd> key)
+    arrange them. The search field finds bookmarks by name or
+    address.</li>
+  <li><b>Bookmarks › Import Bookmarks…</b> reads the bookmarks file that
+    Safari, Firefox or Chrome exports (an HTML file). They go in a new
+    folder, <b>Imported</b>, in the Bookmarks Menu, with their
+    folders.</li>
+</ul>
+<p>Your bookmarks are kept in the <code>Library/Browser/Bookmarks.plist</code>
+file in your home folder.</p>
+</chapter>
+
+<chapter id="history" name="History" keywords="history visited pages recent clear delete closed tab reopen">
+<p>Browser remembers the pages you visit. The <b>History</b> menu has
+<b>Back</b>, <b>Forward</b> and <b>Home</b>, the tabs you closed under
+<b>Recently Closed</b>, and the pages you visited today.</p>
+<ul>
+  <li><b>History › Show All History</b> <kbd>⌘Y</kbd> lists every page you
+    visited, newest first, under the day you visited it. Type in the
+    search field to find a page by name or address. Double-click a page
+    to open it; select pages and click <b>Delete</b> to forget them.</li>
+  <li><b>History › Clear History…</b> forgets the pages you visited in the
+    last hour, today, today and yesterday, or all of them, and the
+    Recently Closed list with them. Bookmarks are kept.</li>
+  <li>A website kept in the Dock as an app doesn't add to Browser's
+    history.</li>
+</ul>
+<p>History is kept in the <code>Library/Browser/History.db</code> file in
+your home folder.</p>
+</chapter>
+
+<chapter id="downloads" name="Downloading files" keywords="download save file stop retry show open clear">
 <p>A link to a file downloads it to your <b>Downloads</b> folder. The
-status line at the bottom of the window shows how far it has got, and then
-where it went, or why it failed.</p>
+<b>Downloads</b> button at the end of the address field, an arrow, gets a
+ring that fills as the file arrives. When a file has arrived, Browser's
+icon in the Dock bounces.</p>
+
+<aside>
+  <h2>From the keyboard</h2>
+  <table>
+    <tr><td><kbd>⌥⌘L</kbd></td><td>Show the Downloads window</td></tr>
+  </table>
+</aside>
+
+<p>Click the button, or choose <b>Window › Downloads</b>, to see the
+list. Each download shows its name, its size, and while it is coming, how
+fast and how long it has left.</p>
+<ul>
+  <li><b>Stop</b> stops a download that is still coming.</li>
+  <li><b>Open</b> opens a downloaded file; double-clicking it does the
+    same. <b>Show</b> shows it in Workspace.</li>
+  <li><b>Retry</b> starts a stopped or failed download again, from the
+    beginning.</li>
+  <li><b>Clear</b> empties the list. Your files stay in the Downloads
+    folder.</li>
+</ul>
+<p>The list is kept when you quit Browser.</p>
+</chapter>
+
+<chapter id="find" name="Finding words on a page" keywords="find search text page match case next previous">
+<p><b>Edit › Find › Find…</b> <kbd>⌘F</kbd> opens the find bar at the top
+of the page. Type what you're looking for: every place it appears is
+marked, the one you're on in orange, and the bar says which one it is,
+such as <b>3 of 12</b>, or <b>Not found</b>.</p>
+
+<aside>
+  <h2>From the keyboard</h2>
+  <table>
+    <tr><td><kbd>⌘F</kbd></td><td>Find</td></tr>
+    <tr><td><kbd>⌘G</kbd> or <kbd>Return</kbd></td><td>The next one</td></tr>
+    <tr><td><kbd>⇧⌘G</kbd></td><td>The one before</td></tr>
+    <tr><td><kbd>⌘E</kbd></td><td>Find what is selected</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close the find bar</td></tr>
+  </table>
+</aside>
+
+<ul>
+  <li><b>&gt;</b> and <b>&lt;</b> go to the next and the previous one;
+    after the last, it starts again at the top.</li>
+  <li><b>Match case</b> finds only words with the same capital
+    letters.</li>
+  <li><b>Done</b> or <kbd>Esc</kbd> closes the bar; what you found stays
+    selected.</li>
+</ul>
+<p>Text inside a box you can type in, and parts of a page that come from
+another site, aren't searched.</p>
+</chapter>
+
+<chapter id="zoom" name="Zoom and the right-click menu" keywords="zoom bigger smaller text size actual right click context menu copy link image save">
+<p><b>View › Zoom In</b> <kbd>⌘+</kbd> and <b>Zoom Out</b> <kbd>⌘−</kbd>
+make the whole page bigger or smaller, from half size to three times;
+<b>Actual Size</b> <kbd>⌘0</kbd> puts it back. Browser remembers the size
+for each site and uses it the next time you go there.</p>
+
+<p>Right-click on the page for a menu of what you can do there:</p>
+<ul>
+  <li>On a link: <b>Open Link in New Tab</b>, <b>Open Link in New
+    Window</b>, <b>Download Linked File</b> and <b>Copy Link</b>.</li>
+  <li>On a picture: <b>Save Image…</b> and <b>Copy Image</b>.</li>
+  <li>On selected text: <b>Copy</b>, and <b>Search DuckDuckGo</b> for it in
+    a new tab.</li>
+</ul>
+<p>Some sites, such as maps and documents you edit, have a right-click
+menu of their own; on those, theirs is the one you see.</p>
 </chapter>
 
 <chapter id="camera" name="Camera and microphone" keywords="camera microphone webcam video call permission allow">
@@ -103,8 +246,11 @@ site; change the name if you like and click <b>Add</b>.</p>
     have clicked <b>Don't Allow</b>. Browser remembers that until it quits;
     quit it and open the page again to be asked again.</li>
   <li><b>“Download of … failed”</b> in the status line: the download
-    stopped, with the reason after it. Click the link again to start
-    over.</li>
+    stopped, with the reason after it. Click <b>Retry</b> in the Downloads
+    window <kbd>⌥⌘L</kbd> to start over.</li>
+  <li><b>A page looks a little off when zoomed</b>: some sites measure
+    themselves as they draw. Choose <b>View › Actual Size</b>
+    <kbd>⌘0</kbd>.</li>
   <li><b>Add to Dock</b> says only a website can be added: the page isn't
     on the web, such as a file on this computer. Another message means the
     app couldn't be made in your Applications folder; it says what

@@ -5,6 +5,10 @@
 
 #import "BrowserTab.h"
 #import "BrowserWindowController.h"
+#import "BrowserFeatures.h"
+#import "ContextMenu.h"
+#import "Downloads.h"
+#import "BookmarksHistory.h"
 
 @implementation BrowserTab
 
@@ -16,7 +20,7 @@
     _controller = controller;
     _title = [@"New Tab" copy];
 
-    _webView = [[WebView alloc] initWithFrame:NSMakeRect(0, 0, 1024, 700)];
+    _webView = [[BrowserWebView alloc] initWithFrame:NSMakeRect(0, 0, 1024, 700)];
     [_webView setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [_webView setFrameLoadDelegate:self];
     [_webView setUIDelegate:self];
@@ -111,6 +115,7 @@ static NSString *siteOfOrigin(NSString *origin)
     [_webView release];
     [_item release];
     [_title release];
+    [_typedAddress release];
     [super dealloc];
 }
 
@@ -119,6 +124,14 @@ static NSString *siteOfOrigin(NSString *origin)
 - (NSString *)title           { return _title; }
 - (double)progress            { return _progress; }
 - (BOOL)isLoading             { return _loading; }
+- (NSString *)typedAddress    { return _typedAddress; }
+
+- (void)setTypedAddress:(NSString *)s
+{
+    if (s == _typedAddress) return;
+    [_typedAddress release];
+    _typedAddress = [s copy];
+}
 
 - (void)loadURLString:(NSString *)s
 {
@@ -136,6 +149,7 @@ static NSString *siteOfOrigin(NSString *origin)
     if ([label length] > 24)
         label = [[label substringToIndex:22] stringByAppendingString:@"..."];
     [_item setLabel:label];
+    [[_item tabView] setNeedsDisplay:YES];   /* a tab behind shows it too */
     [_controller tabDidChangeState:self];
 }
 
@@ -185,6 +199,11 @@ static NSString *const BrowserReturnSubmitsLikeClick =
 {
     (void)f;
     [s evaluateJavaScript:BrowserReturnSubmitsLikeClick completionHandler:nil];
+    BFPageDidCommit(self);   /* zoom, right-click menu, find */
+    if (_showingError)
+        _showingError = NO;   /* Browser's own error page: not a visit */
+    else
+        BHRecordVisit(s);   /* History */
 }
 
 - (void)webView:(WebView *)s didChangeProgress:(double)p
@@ -199,6 +218,7 @@ static NSString *const BrowserReturnSubmitsLikeClick =
 - (void)webView:(WebView *)s didChangeLocationWithinPageForFrame:(id)f
 {
     (void)s; (void)f;
+    BHRecordVisit(s);   /* History */
     [_controller tabDidChangeState:self];
 }
 
@@ -206,12 +226,14 @@ static NSString *const BrowserReturnSubmitsLikeClick =
 {
     (void)s; (void)f;
     [self _setTitle:t];
+    BHRecordTitle(s, t);   /* History */
 }
 
 - (void)webView:(WebView *)s didFinishLoadForFrame:(id)f
 {
     (void)f;
     [s evaluateJavaScript:BrowserReturnSubmitsLikeClick completionHandler:nil];
+    BFPageDidFinish(self);   /* zoom, right-click menu, find */
     _loading = NO;
     _progress = 1.0;
     if (![_title length] || [_title isEqualToString:@"New Tab"]) {
@@ -243,6 +265,10 @@ static NSString *const BrowserReturnSubmitsLikeClick =
          "<h2 style='font-weight:600'>Could not open this page</h2>"
          "<p style='color:#666'>%@</p></body></html>",
         [e localizedDescription]];
+    /* An address that doesn't load (a typo, a server that's down) doesn't
+       go into History or the address suggestions: the commit of this
+       error page isn't recorded as a visit. */
+    _showingError = YES;
     [s loadHTMLString:html baseURL:nil];
     [self _setTitle:@"Failed to load"];
     [_controller tabDidChangeState:self];
@@ -276,12 +302,14 @@ static NSString *byteCount(long long n)
 - (void)webView:(WebView *)s downloadDidBegin:(WebDownload *)d
 {
     (void)s;
+    [[DownloadManager sharedManager] webDownloadDidBegin:d];
     [_controller setDownloadStatus:[NSString stringWithFormat:@"Downloading %@...", downloadName(d)]];
 }
 
 - (void)webView:(WebView *)s downloadDidChangeProgress:(WebDownload *)d
 {
     (void)s;
+    [[DownloadManager sharedManager] webDownloadDidChangeProgress:d];
     long long got = (long long)[d receivedLength], total = [d expectedLength];
     NSString *status;
     if (total > 0)
@@ -295,6 +323,7 @@ static NSString *byteCount(long long n)
 - (void)webView:(WebView *)s downloadDidFinish:(WebDownload *)d
 {
     (void)s;
+    [[DownloadManager sharedManager] webDownloadDidFinish:d];
     NSString *folder = [[[d destinationPath] stringByDeletingLastPathComponent] lastPathComponent];
     [_controller setDownloadStatus:[NSString stringWithFormat:@"Downloaded %@ to %@",
                                        downloadName(d), [folder length] ? folder : @"Downloads"]];
@@ -303,6 +332,13 @@ static NSString *byteCount(long long n)
 - (void)webView:(WebView *)s download:(WebDownload *)d didFailWithError:(NSError *)e
 {
     (void)s;
+    BOOL stopped = [[DownloadManager sharedManager] isStopping:d];
+    [[DownloadManager sharedManager] webDownload:d didFailWithError:e];
+    if (stopped) {
+        [_controller setDownloadStatus:[NSString stringWithFormat:@"Stopped downloading %@",
+                                           downloadName(d)]];
+        return;
+    }
     [_controller setDownloadStatus:[NSString stringWithFormat:@"Download of %@ failed: %@",
                                        downloadName(d), [e localizedDescription]]];
 }

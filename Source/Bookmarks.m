@@ -1,0 +1,628 @@
+/*
+ * Copyright (C) 2026 Joseph Maloney <pkgdemonteam@gmail.com>
+ * SPDX-License-Identifier: MIT
+ */
+
+#import <AppKit/AppKit.h>
+#import "Bookmarks.h"
+#import "BookmarksHistory.h"
+
+NSString *const BHBookmarksDidChangeNotification = @"BHBookmarksDidChange";
+NSString *const BHTitle = @"Title";
+NSString *const BHURL = @"URL";
+NSString *const BHChildren = @"Children";
+
+BOOL BHIsFolder(NSDictionary *item)
+{
+    return [[item objectForKey:BHChildren] isKindOfClass:[NSArray class]];
+}
+
+static NSMutableDictionary *newFolder(NSString *title)
+{
+    return [NSMutableDictionary dictionaryWithObjectsAndKeys:
+        title, BHTitle, [NSMutableArray array], BHChildren, nil];
+}
+
+/* A folder read from the file, made mutable and checked: what isn't a
+   bookmark or a folder is left out. */
+static NSMutableDictionary *cleanFolder(id plist, NSString *title)
+{
+    NSMutableDictionary *f = newFolder(title);
+    NSArray *children = nil;
+
+    if ([plist isKindOfClass:[NSDictionary class]]) {
+        NSString *t = [plist objectForKey:BHTitle];
+        if ([t isKindOfClass:[NSString class]] && [t length])
+            [f setObject:t forKey:BHTitle];
+        children = [plist objectForKey:BHChildren];
+    }
+    if (![children isKindOfClass:[NSArray class]])
+        return f;
+    for (id c in children) {
+        if (![c isKindOfClass:[NSDictionary class]])
+            continue;
+        if (BHIsFolder(c)) {
+            [[f objectForKey:BHChildren] addObject:cleanFolder(c, @"Untitled Folder")];
+        } else {
+            NSString *u = [c objectForKey:BHURL], *t = [c objectForKey:BHTitle];
+            if (![u isKindOfClass:[NSString class]] || ![u length])
+                continue;
+            if (![t isKindOfClass:[NSString class]] || ![t length])
+                t = u;
+            [[f objectForKey:BHChildren] addObject:
+                [NSMutableDictionary dictionaryWithObjectsAndKeys:t, BHTitle, u, BHURL, nil]];
+        }
+    }
+    return f;
+}
+
+@implementation BHBookmarks
+
++ (BHBookmarks *)sharedBookmarks
+{
+    static BHBookmarks *shared = nil;
+    if (!shared)
+        shared = [[BHBookmarks alloc] init];
+    return shared;
+}
+
+- (NSString *)_path
+{
+    return [BHLibraryDirectory() stringByAppendingPathComponent:@"Bookmarks.plist"];
+}
+
+- (void)_collectURLs:(NSDictionary *)folder
+{
+    for (NSDictionary *c in [folder objectForKey:BHChildren]) {
+        if (BHIsFolder(c))
+            [self _collectURLs:c];
+        else
+            [_urls addObject:[c objectForKey:BHURL]];
+    }
+}
+
+- (void)_rebuildURLs
+{
+    [_urls removeAllObjects];
+    [self _collectURLs:[self bar]];
+    [self _collectURLs:[self menu]];
+}
+
+- (id)init
+{
+    NSData *data;
+    id plist = nil;
+
+    self = [super init];
+    if (!self) return nil;
+    _urls = [[NSMutableSet alloc] init];
+
+    data = [NSData dataWithContentsOfFile:[self _path]];
+    if (data) {
+        NSString *err = nil;
+        plist = [NSPropertyListSerialization propertyListFromData:data
+                                                 mutabilityOption:NSPropertyListImmutable
+                                                           format:NULL
+                                                 errorDescription:&err];
+        if (!plist)
+            NSLog(@"Bookmarks: can't read %@: %@", [self _path], err);
+    }
+    if (![plist isKindOfClass:[NSDictionary class]])
+        plist = nil;
+    _root = [[NSMutableDictionary alloc] init];
+    [_root setObject:[NSNumber numberWithInt:1] forKey:@"Version"];
+    [_root setObject:cleanFolder([plist objectForKey:@"BookmarksBar"], @"Bookmarks Bar")
+              forKey:@"BookmarksBar"];
+    [_root setObject:cleanFolder([plist objectForKey:@"BookmarksMenu"], @"Bookmarks Menu")
+              forKey:@"BookmarksMenu"];
+    [[self bar] setObject:@"Bookmarks Bar" forKey:BHTitle];
+    [[self menu] setObject:@"Bookmarks Menu" forKey:BHTitle];
+    [self _rebuildURLs];
+    return self;
+}
+
+- (void)dealloc
+{
+    [_root release];
+    [_urls release];
+    [super dealloc];
+}
+
+- (void)_changed
+{
+    NSString *err = nil;
+    NSData *data = [NSPropertyListSerialization dataFromPropertyList:_root
+                                                              format:NSPropertyListXMLFormat_v1_0
+                                                    errorDescription:&err];
+    if (!data || ![data writeToFile:[self _path] atomically:YES])
+        NSLog(@"Bookmarks: can't save %@: %@", [self _path], err ? err : @"write failed");
+    [self _rebuildURLs];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:BHBookmarksDidChangeNotification object:self];
+}
+
+- (NSMutableDictionary *)bar  { return [_root objectForKey:@"BookmarksBar"]; }
+- (NSMutableDictionary *)menu { return [_root objectForKey:@"BookmarksMenu"]; }
+
+- (void)_folders:(NSDictionary *)folder depth:(int)depth into:(NSMutableArray *)a
+{
+    [a addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+        folder, @"Folder", [NSNumber numberWithInt:depth], @"Depth", nil]];
+    for (NSDictionary *c in [folder objectForKey:BHChildren])
+        if (BHIsFolder(c))
+            [self _folders:c depth:depth + 1 into:a];
+}
+
+- (NSArray *)allFolders
+{
+    NSMutableArray *a = [NSMutableArray array];
+    [self _folders:[self bar] depth:0 into:a];
+    [self _folders:[self menu] depth:0 into:a];
+    return a;
+}
+
+- (NSMutableDictionary *)_parentOf:(NSDictionary *)item in:(NSMutableDictionary *)folder
+{
+    NSArray *children = [folder objectForKey:BHChildren];
+    if ([children indexOfObjectIdenticalTo:item] != NSNotFound)
+        return folder;
+    for (NSMutableDictionary *c in children) {
+        if (BHIsFolder(c)) {
+            NSMutableDictionary *p = [self _parentOf:item in:c];
+            if (p) return p;
+        }
+    }
+    return nil;
+}
+
+- (NSMutableDictionary *)parentOfItem:(NSDictionary *)item
+{
+    NSMutableDictionary *p = [self _parentOf:item in:[self bar]];
+    return p ? p : [self _parentOf:item in:[self menu]];
+}
+
+- (BOOL)isItem:(NSDictionary *)item insideFolder:(NSDictionary *)folder
+{
+    if (item == folder)
+        return YES;
+    for (NSDictionary *c in [folder objectForKey:BHChildren])
+        if (c == item || (BHIsFolder(c) && [self isItem:item insideFolder:c]))
+            return YES;
+    return NO;
+}
+
+- (BOOL)hasBookmarkForURL:(NSString *)url
+{
+    return url && [_urls containsObject:url];
+}
+
+- (void)_matching:(NSString *)text in:(NSDictionary *)folder into:(NSMutableArray *)a
+{
+    for (NSDictionary *c in [folder objectForKey:BHChildren]) {
+        if (BHIsFolder(c))
+            [self _matching:text in:c into:a];
+        else if ([[c objectForKey:BHTitle] rangeOfString:text options:NSCaseInsensitiveSearch].location != NSNotFound
+                 || [[c objectForKey:BHURL] rangeOfString:text options:NSCaseInsensitiveSearch].location != NSNotFound)
+            [a addObject:c];
+    }
+}
+
+- (NSArray *)bookmarksMatching:(NSString *)text
+{
+    NSMutableArray *a = [NSMutableArray array];
+    if (![text length])
+        return a;
+    [self _matching:text in:[self bar] into:a];
+    [self _matching:text in:[self menu] into:a];
+    return a;
+}
+
+- (NSMutableDictionary *)addBookmarkTitled:(NSString *)title URL:(NSString *)url
+                                  toFolder:(NSMutableDictionary *)folder
+{
+    NSMutableDictionary *b;
+    if (![url length])
+        return nil;
+    if (!folder) folder = [self bar];
+    b = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+            [title length] ? title : url, BHTitle, url, BHURL, nil];
+    [[folder objectForKey:BHChildren] addObject:b];
+    [self _changed];
+    return b;
+}
+
+- (NSMutableDictionary *)addFolderTitled:(NSString *)title toFolder:(NSMutableDictionary *)folder
+{
+    NSMutableDictionary *f = newFolder([title length] ? title : @"Untitled Folder");
+    if (!folder) folder = [self menu];
+    [[folder objectForKey:BHChildren] addObject:f];
+    [self _changed];
+    return f;
+}
+
+- (void)setTitle:(NSString *)title ofItem:(NSMutableDictionary *)item
+{
+    title = [title stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (![title length] || [title isEqualToString:[item objectForKey:BHTitle]])
+        return;
+    if (item == [self bar] || item == [self menu])
+        return;
+    [item setObject:title forKey:BHTitle];
+    [self _changed];
+}
+
+- (void)removeItems:(NSArray *)items
+{
+    BOOL any = NO;
+    for (NSDictionary *item in items) {
+        NSMutableDictionary *p = [self parentOfItem:item];
+        if (p) {
+            [[p objectForKey:BHChildren] removeObjectIdenticalTo:item];
+            any = YES;
+        }
+    }
+    if (any)
+        [self _changed];
+}
+
+- (BOOL)moveItem:(NSMutableDictionary *)item toFolder:(NSMutableDictionary *)folder
+         atIndex:(NSUInteger)index
+{
+    NSMutableDictionary *from = [self parentOfItem:item];
+    NSMutableArray *src, *dst;
+    NSUInteger old;
+
+    if (!from || !folder || [self isItem:folder insideFolder:item])
+        return NO;
+    src = [from objectForKey:BHChildren];
+    dst = [folder objectForKey:BHChildren];
+    old = [src indexOfObjectIdenticalTo:item];
+    [item retain];
+    [src removeObjectAtIndex:old];
+    if (src == dst && index != NSNotFound && index > old)
+        index--;
+    if (index == NSNotFound || index > [dst count])
+        index = [dst count];
+    [dst insertObject:item atIndex:index];
+    [item release];
+    [self _changed];
+    return YES;
+}
+
+/* ---- Import ---- */
+
+static NSString *decodeEntities(NSString *s)
+{
+    NSMutableString *m;
+    NSUInteger pos = 0;
+
+    if ([s rangeOfString:@"&"].location == NSNotFound)
+        return s;
+    m = [NSMutableString stringWithString:s];
+    while (pos < [m length]) {
+        NSRange amp = [m rangeOfString:@"&" options:0 range:NSMakeRange(pos, [m length] - pos)];
+        NSRange semi;
+        NSString *name, *rep = nil;
+
+        if (amp.location == NSNotFound)
+            break;
+        semi = [m rangeOfString:@";" options:0
+                          range:NSMakeRange(amp.location, MIN((NSUInteger)10, [m length] - amp.location))];
+        if (semi.location == NSNotFound) {
+            pos = amp.location + 1;
+            continue;
+        }
+        name = [m substringWithRange:NSMakeRange(amp.location + 1, semi.location - amp.location - 1)];
+        if ([name isEqualToString:@"amp"]) rep = @"&";
+        else if ([name isEqualToString:@"lt"]) rep = @"<";
+        else if ([name isEqualToString:@"gt"]) rep = @">";
+        else if ([name isEqualToString:@"quot"]) rep = @"\"";
+        else if ([name isEqualToString:@"apos"]) rep = @"'";
+        else if ([name isEqualToString:@"nbsp"]) rep = @" ";
+        else if ([name hasPrefix:@"#"] && [name length] > 1) {
+            unsigned c = 0;
+            if ([name hasPrefix:@"#x"] || [name hasPrefix:@"#X"])
+                [[NSScanner scannerWithString:[name substringFromIndex:2]] scanHexInt:&c];
+            else
+                c = (unsigned)[[name substringFromIndex:1] intValue];
+            if (c > 0 && c < 0x10000) {
+                unichar u = (unichar)c;
+                rep = [NSString stringWithCharacters:&u length:1];
+            }
+        }
+        if (rep) {
+            [m replaceCharactersInRange:NSMakeRange(amp.location, NSMaxRange(semi) - amp.location)
+                             withString:rep];
+            pos = amp.location + [rep length];
+        } else {
+            pos = amp.location + 1;
+        }
+    }
+    return m;
+}
+
+/* The text up to `</tag>` from `pos`, and where after it to go on. */
+static NSString *textUpTo(NSString *s, NSString *closing, NSUInteger *pos)
+{
+    NSUInteger len = [s length];
+    NSRange r = [s rangeOfString:closing options:NSCaseInsensitiveSearch
+                           range:NSMakeRange(*pos, len - *pos)];
+    NSString *t;
+    if (r.location == NSNotFound)
+        return @"";
+    t = [s substringWithRange:NSMakeRange(*pos, r.location - *pos)];
+    *pos = NSMaxRange(r);
+    return [decodeEntities(t) stringByTrimmingCharactersInSet:
+               [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+static NSString *attribute(NSString *tag, NSString *name)
+{
+    NSRange r = [tag rangeOfString:[name stringByAppendingString:@"="] options:NSCaseInsensitiveSearch];
+    NSUInteger start, end;
+    unichar q;
+
+    if (r.location == NSNotFound || NSMaxRange(r) >= [tag length])
+        return nil;
+    start = NSMaxRange(r);
+    q = [tag characterAtIndex:start];
+    if (q == '"' || q == '\'') {
+        NSRange e = [tag rangeOfString:[NSString stringWithCharacters:&q length:1] options:0
+                                 range:NSMakeRange(start + 1, [tag length] - start - 1)];
+        start++;
+        end = e.location == NSNotFound ? [tag length] : e.location;
+    } else {
+        NSRange e = [tag rangeOfCharacterFromSet:[NSCharacterSet whitespaceCharacterSet] options:0
+                                           range:NSMakeRange(start, [tag length] - start)];
+        end = e.location == NSNotFound ? [tag length] : e.location;
+    }
+    return decodeEntities([tag substringWithRange:NSMakeRange(start, end - start)]);
+}
+
+- (NSUInteger)importHTMLFile:(NSString *)path folderTitle:(NSString **)folderTitle
+                       error:(NSString **)why
+{
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    NSString *s;
+    NSMutableArray *stack = [NSMutableArray array];
+    NSMutableDictionary *imported;
+    NSString *pendingFolder = nil, *title;
+    NSUInteger pos = 0, len, count = 0, n = 1;
+    BOOL sawList = NO;
+
+    if (!data) {
+        if (why) *why = @"The file can't be read.";
+        return 0;
+    }
+    s = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
+    if (!s)
+        s = [[[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding] autorelease];
+    if ([s rangeOfString:@"<DL" options:NSCaseInsensitiveSearch].location == NSNotFound) {
+        if (why) *why = @"The file isn't a bookmarks file exported from a browser.";
+        return 0;
+    }
+
+    title = @"Imported";
+    for (NSDictionary *c in [[self menu] objectForKey:BHChildren])
+        if ([[c objectForKey:BHTitle] isEqualToString:title])
+            title = [NSString stringWithFormat:@"Imported %lu", (unsigned long)++n];
+    imported = newFolder(title);
+
+    len = [s length];
+    while (pos < len) {
+        NSRange lt = [s rangeOfString:@"<" options:0 range:NSMakeRange(pos, len - pos)];
+        NSRange gt;
+        NSString *tag, *name;
+        NSRange sp;
+
+        if (lt.location == NSNotFound)
+            break;
+        gt = [s rangeOfString:@">" options:0 range:NSMakeRange(lt.location, len - lt.location)];
+        if (gt.location == NSNotFound)
+            break;
+        tag = [s substringWithRange:NSMakeRange(lt.location + 1, gt.location - lt.location - 1)];
+        pos = NSMaxRange(gt);
+        sp = [tag rangeOfCharacterFromSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        name = [(sp.location == NSNotFound ? tag : [tag substringToIndex:sp.location]) lowercaseString];
+
+        if ([name isEqualToString:@"h3"]) {
+            pendingFolder = textUpTo(s, @"</h3>", &pos);
+        } else if ([name isEqualToString:@"a"]) {
+            NSString *href = attribute(tag, @"href");
+            NSString *t = textUpTo(s, @"</a>", &pos);
+            if ([stack count] && BHIsRecordableURL(href)) {
+                [[[stack lastObject] objectForKey:BHChildren] addObject:
+                    [NSMutableDictionary dictionaryWithObjectsAndKeys:
+                        [t length] ? t : href, BHTitle, href, BHURL, nil]];
+                count++;
+            }
+        } else if ([name isEqualToString:@"dl"]) {
+            if (!sawList) {
+                sawList = YES;
+                [stack addObject:imported];
+            } else if ([stack count]) {
+                NSMutableDictionary *f = newFolder([pendingFolder length] ? pendingFolder
+                                                                          : @"Untitled Folder");
+                [[[stack lastObject] objectForKey:BHChildren] addObject:f];
+                [stack addObject:f];
+            }
+            pendingFolder = nil;
+        } else if ([name isEqualToString:@"/dl"]) {
+            if ([stack count] > 1)
+                [stack removeLastObject];
+        }
+    }
+
+    if (count == 0) {
+        if (why) *why = @"No bookmarks were found in the file.";
+        return 0;
+    }
+    [[[self menu] objectForKey:BHChildren] addObject:imported];
+    [self _changed];
+    if (folderTitle) *folderTitle = title;
+    return count;
+}
+
+@end
+
+/* ---- Add Bookmark… ---- */
+
+#define ABWidth 440.0
+#define ABMargin 24.0		/* METRICS_CONTENT_SIDE_MARGIN */
+#define ABBottom 20.0		/* METRICS_CONTENT_BOTTOM_MARGIN */
+#define ABLabelW 60.0
+#define ABFieldH 22.0		/* METRICS_TEXT_INPUT_FIELD_HEIGHT */
+#define ABButtonW 100.0		/* METRICS_BUTTON_MIN_WIDTH */
+#define ABButtonH 20.0		/* METRICS_BUTTON_HEIGHT */
+#define ABGap 12.0		/* METRICS_BUTTON_HORIZ_INTERSPACE */
+
+static NSTextField *label(NSString *s, NSRect f)
+{
+    NSTextField *t = [[[NSTextField alloc] initWithFrame:f] autorelease];
+    [t setEditable:NO]; [t setBordered:NO]; [t setBezeled:NO];
+    [t setDrawsBackground:NO]; [t setSelectable:NO];
+    [t setStringValue:s];
+    return t;
+}
+
+/* A folder's name in a list of folders, indented under its parent. */
+static NSString *indented(NSDictionary *entry)
+{
+    int depth = [[entry objectForKey:@"Depth"] intValue];
+    NSString *pad = [@"" stringByPaddingToLength:(NSUInteger)(depth * 4) withString:@" " startingAtIndex:0];
+    return [pad stringByAppendingString:[[entry objectForKey:@"Folder"] objectForKey:BHTitle]];
+}
+
+/* Ask for the name and folder; add the bookmark unless cancelled. */
+static void runAddBookmarkPanel(NSString *title, NSString *url, NSWindow *parent)
+{
+    BHBookmarks *store = [BHBookmarks sharedBookmarks];
+    NSArray *folders = [store allFolders];
+    CGFloat h = ABMargin + 20 + 6 + 16 + 14 + ABFieldH + 10 + 26 + 20 + ABButtonH + ABBottom;
+    NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, ABWidth, h)
+                                                styleMask:NSTitledWindowMask
+                                                  backing:NSBackingStoreBuffered
+                                                    defer:NO];
+    NSView *cv = [panel contentView];
+    CGFloat y = h - ABMargin - 20, fieldX = ABMargin + ABLabelW + 8;
+    NSTextField *head, *site, *name;
+    NSPopUpButton *folder;
+    NSButton *add, *cancel;
+    NSInteger answer, i, n = [folders count];
+    static NSDictionary *lastFolder = nil;
+
+    head = label(@"Add this page to your bookmarks:", NSMakeRect(ABMargin, y, ABWidth - 2 * ABMargin, 20));
+    y -= 6 + 16;
+    site = label(BHShortURL(url), NSMakeRect(ABMargin, y, ABWidth - 2 * ABMargin, 16));
+    [site setFont:[NSFont systemFontOfSize:11.0]];
+    [site setTextColor:[NSColor disabledControlTextColor]];
+    y -= 14 + ABFieldH;
+    [cv addSubview:label(@"Name:", NSMakeRect(ABMargin, y, ABLabelW, ABFieldH))];
+    name = [[[NSTextField alloc] initWithFrame:
+        NSMakeRect(fieldX, y, ABWidth - ABMargin - fieldX, ABFieldH)] autorelease];
+    [name setStringValue:[title length] ? title : BHShortURL(url)];
+    y -= 10 + 26;
+    [cv addSubview:label(@"Folder:", NSMakeRect(ABMargin, y + 2, ABLabelW, ABFieldH))];
+    folder = [[[NSPopUpButton alloc] initWithFrame:
+        NSMakeRect(fieldX, y, 240, 26) pullsDown:NO] autorelease];
+    for (i = 0; i < n; i++) {
+        [folder addItemWithTitle:[NSString stringWithFormat:@"%ld", (long)i]];
+        [[folder lastItem] setTitle:indented([folders objectAtIndex:i])];
+        if ([[folders objectAtIndex:i] objectForKey:@"Folder"] == lastFolder)
+            [folder selectItemAtIndex:i];
+    }
+    if (!lastFolder)
+        [folder selectItemAtIndex:0];
+
+    add = [[[NSButton alloc] initWithFrame:
+        NSMakeRect(ABWidth - ABMargin - ABButtonW, ABBottom, ABButtonW, ABButtonH)] autorelease];
+    cancel = [[[NSButton alloc] initWithFrame:
+        NSMakeRect(ABWidth - ABMargin - 2 * ABButtonW - ABGap, ABBottom, ABButtonW, ABButtonH)] autorelease];
+    [add setTitle:@"Add"];
+    [add setKeyEquivalent:@"\r"];
+    [add setTarget:NSApp]; [add setAction:@selector(stopModal)];
+    [cancel setTitle:@"Cancel"];
+    [cancel setKeyEquivalent:@"\033"];
+    [cancel setTarget:NSApp]; [cancel setAction:@selector(abortModal)];
+
+    [panel setTitle:@"Add Bookmark"];
+    [cv addSubview:head]; [cv addSubview:site]; [cv addSubview:name];
+    [cv addSubview:folder]; [cv addSubview:add]; [cv addSubview:cancel];
+    if (parent) {
+        NSRect pf = [parent frame], f = [panel frame];
+        [panel setFrameOrigin:NSMakePoint(NSMidX(pf) - NSWidth(f) / 2,
+                                          NSMaxY(pf) - NSHeight(f) - 60)];
+    } else {
+        [panel center];
+    }
+    [panel makeFirstResponder:name];
+    [name selectText:nil];
+
+    answer = [NSApp runModalForWindow:panel];
+    if (answer == NSModalResponseStop || answer == NSModalResponseOK) {
+        NSInteger sel = [folder indexOfSelectedItem];
+        NSMutableDictionary *f = (sel >= 0 && sel < n)
+            ? [[folders objectAtIndex:sel] objectForKey:@"Folder"] : [store bar];
+        NSString *t = [[name stringValue] stringByTrimmingCharactersInSet:
+                          [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        lastFolder = f;   /* identity only, for the next time */
+        [store addBookmarkTitled:t URL:url toFolder:f];
+    }
+    [panel orderOut:nil];
+    [panel release];
+}
+
+/* The panel runs a run-loop turn later, outside any menu or key event. */
+@interface BHAddBookmarkJob : NSObject
+{
+@public
+    NSString *title, *url;
+    NSWindow *parent;
+}
+- (void)run;
+@end
+
+@implementation BHAddBookmarkJob
+- (void)dealloc { [title release]; [url release]; [parent release]; [super dealloc]; }
+- (void)run { runAddBookmarkPanel(title, url, parent); }
+@end
+
+void BHAddBookmarkTitled(NSString *title, NSString *url, NSWindow *parent)
+{
+    BHAddBookmarkJob *job;
+    if (!BHIsRecordableURL(url)) {
+        NSBeep();
+        return;
+    }
+    job = [[BHAddBookmarkJob new] autorelease];
+    job->title = [title copy];
+    job->url = [url copy];
+    job->parent = [parent retain];
+    [job performSelector:@selector(run) withObject:nil afterDelay:0];
+}
+
+/* ---- Import Bookmarks… ---- */
+
+void BHRunImportPanel(void)
+{
+    NSOpenPanel *op = [NSOpenPanel openPanel];
+    NSString *path, *why = nil, *folder = nil;
+    NSUInteger n;
+
+    [op setTitle:@"Import Bookmarks"];
+    [op setCanChooseDirectories:NO];
+    [op setAllowsMultipleSelection:NO];
+    if ([op runModalForTypes:[NSArray arrayWithObjects:@"html", @"htm", @"HTML", @"HTM", nil]]
+            != NSOKButton)
+        return;
+    path = [[op filenames] lastObject];
+    if (!path)
+        return;
+    n = [[BHBookmarks sharedBookmarks] importHTMLFile:path folderTitle:&folder error:&why];
+    if (n == 0)
+        NSRunAlertPanel(@"The bookmarks couldn't be imported.", @"%@", @"OK", nil, nil, why);
+    else
+        NSRunAlertPanel(@"Bookmarks imported",
+                        @"%lu bookmarks are in the folder “%@” in the Bookmarks Menu.",
+                        @"OK", nil, nil, (unsigned long)n, folder);
+}
