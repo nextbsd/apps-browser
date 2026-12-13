@@ -211,9 +211,6 @@ static void emptyMenu(NSMenu *m)
     i = addItem(bookmarks, @"Show All Bookmarks", @selector(showAllBookmarks:), @"b");
     [i setKeyEquivalentModifierMask:NSCommandKeyMask | NSAlternateKeyMask];
     addItem(bookmarks, @"Import Bookmarks…", @selector(importBookmarks:), nil);
-    [bookmarks addItem:[NSMenuItem separatorItem]];
-    i = addItem(bookmarks, @"Bookmarks Bar", NULL, nil);
-    [bookmarks setSubmenu:BHMenuForFolder([b bar], @"Bookmarks Bar") forItem:i];
     menu = BHMenuForFolder([b menu], @"Bookmarks Menu");
     if ([[[b menu] objectForKey:BHChildren] count]) {
         [bookmarks addItem:[NSMenuItem separatorItem]];
@@ -228,8 +225,6 @@ static void emptyMenu(NSMenu *m)
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
     SEL a = [item action];
-    if (sel_isEqual(a, @selector(toggleBookmarksBar:)))
-        [item setTitle:BHBookmarksBarShown() ? @"Hide Bookmarks Bar" : @"Show Bookmarks Bar"];
     if (sel_isEqual(a, @selector(reopenClosedTab:)))
         return [[[BHHistory sharedHistory] recentlyClosed] count] > 0;
     if (sel_isEqual(a, @selector(addBookmark:)) || sel_isEqual(a, @selector(goHome:)))
@@ -242,11 +237,6 @@ static void emptyMenu(NSMenu *m)
 - (void)showAllBookmarks:(id)sender  { (void)sender; BHShowLibrary(NO); }
 - (void)addBookmark:(id)sender       { (void)sender; BHAddBookmarkForFrontWindow(); }
 - (void)importBookmarks:(id)sender   { (void)sender; BHRunImportPanel(); }
-- (void)toggleBookmarksBar:(id)sender
-{
-    (void)sender;
-    BHSetBookmarksBarShown(!BHBookmarksBarShown());
-}
 
 - (void)clearHistory:(id)sender
 {
@@ -353,11 +343,6 @@ void BHInstallMenus(NSMenu *main)
 
     view = submenuTitled(main, @"View", at);
     if ([main indexOfItemWithSubmenu:view] == at) at++;
-    item = [[[NSMenuItem alloc] initWithTitle:@"Show Bookmarks Bar"
-                                       action:@selector(toggleBookmarksBar:)
-                                keyEquivalent:@"B"] autorelease];
-    [item setTarget:sMenus];
-    [view insertItem:item atIndex:0];
 
     sMenus->history = [submenuTitled(main, @"History", at) retain];
     at = [main indexOfItemWithSubmenu:sMenus->history] + 1;

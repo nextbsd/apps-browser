@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  *
  * The Bookmarks and History window (⌘Y, ⌥⌘B): a sidebar with History,
- * the Bookmarks Bar, the Bookmarks Menu and their folders; a search field;
+ * the Bookmarks Menu and its folders; a search field;
  * and a table of the pages visited, by day, or of the folder's bookmarks.
  * Return or a double-click opens, Delete removes; bookmarks can be
  * renamed, put in new folders, and moved with Move Up, Move Down and
@@ -349,7 +349,7 @@ static NSString *dayLabel(NSTimeInterval t)
 - (void)showHistory:(BOOL)history
 {
     BOOL wasVisible = [_window isVisible];
-    _folder = history ? nil : [[BHBookmarks sharedBookmarks] bar];
+    _folder = history ? nil : [[BHBookmarks sharedBookmarks] menu];
     [_search setStringValue:@""];
     [self _reloadCollections];
     [self reload];

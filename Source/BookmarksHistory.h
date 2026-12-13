@@ -5,7 +5,7 @@
  * Bookmarks (nextbsd/nextbsd#916) and History (nextbsd/nextbsd#917).
  *
  * The rest of Browser calls only the hooks below; everything else lives
- * in Bookmarks.m, History.m, BookmarksBar.m, AddressSuggestions.m,
+ * in Bookmarks.m, History.m, BookmarkStar.m, AddressSuggestions.m,
  * LibraryWindow.m and BookmarksHistoryMenus.m.
  *
  *   ~/Library/Browser/Bookmarks.plist   the bookmarks (Bookmarks.h)
@@ -23,7 +23,7 @@
 void BHInstallMenus(NSMenu *mainMenu);
 
 /* BrowserWindowController, once its window is built: the star button, the
-   bookmarks bar and the address field's suggestions. */
+   address field's suggestions. */
 void BHInstallInWindow(BrowserWindowController *c, NSView *bar,
                        NSTextField *urlField, NSTabView *tabView);
 
@@ -58,9 +58,6 @@ void BHAddBookmarkForFrontWindow(void);
 void BHRunClearHistoryPanel(NSWindow *parent);
 /* Bookmarks › Import Bookmarks…: pick an HTML export and import it. */
 void BHRunImportPanel(void);
-/* View › Show/Hide Bookmarks Bar, in every window. */
-BOOL BHBookmarksBarShown(void);
-void BHSetBookmarksBarShown(BOOL shown);
 /* An address worth keeping in history or bookmarks (http, https, file). */
 BOOL BHIsRecordableURL(NSString *url);
 /* "github.com/nextbsd" for "https://github.com/nextbsd/": for display. */

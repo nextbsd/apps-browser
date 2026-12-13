@@ -170,7 +170,7 @@ static NSMutableArray *sWindows = nil;
     [_tabView setDelegate:(id)self];
     [cv addSubview:_tabView];
 
-    /* The star, the bookmarks bar and address suggestions. */
+    /* The star and the address suggestions. */
     BHInstallInWindow(self, _barView, _urlField, _tabView);
 
     /* Create the first tab empty: the caller loads the start URL into it.
