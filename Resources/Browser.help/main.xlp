@@ -24,10 +24,17 @@ status line at the bottom.</p>
     <tr><td><kbd>⌘F</kbd></td><td>Find in the page</td></tr>
     <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd></td><td>Zoom in, zoom out, actual size</td></tr>
     <tr><td><kbd>⌥⌘L</kbd></td><td>Downloads</td></tr>
+    <tr><td><kbd>⇧⌘H</kbd></td><td>Home page</td></tr>
+    <tr><td><kbd>⇧⌘T</kbd></td><td>Reopen the tab you closed last</td></tr>
+    <tr><td><kbd>⌘D</kbd></td><td>Add a bookmark</td></tr>
+    <tr><td><kbd>⇧⌘B</kbd></td><td>Show or hide the bookmarks bar</td></tr>
+    <tr><td><kbd>⌘Y</kbd> <kbd>⌥⌘B</kbd></td><td>History, Bookmarks</td></tr>
   </table>
   <related>
     <ref id="tabs">Tabs and windows</ref>
     <ref id="find">Finding words on a page</ref>
+    <ref id="bookmarks">Bookmarks</ref>
+    <ref id="history">History</ref>
     <ref id="trouble">If something doesn't work</ref>
   </related>
 </aside>
@@ -37,6 +44,11 @@ status line at the bottom.</p>
 such as <code>nextbsd.org</code> opens that site, over https; anything
 else, words with spaces or without a dot, is searched for with
 DuckDuckGo.</p>
+
+<p>As you type, a list under the address field suggests your bookmarks
+(marked ★) and pages you have visited whose name or address has what you
+typed. Click one to go there, or press <kbd>↓</kbd> and <kbd>↑</kbd> to
+pick one and <kbd>Return</kbd>; <kbd>Esc</kbd> closes the list.</p>
 
 <p><b>&lt;</b> and <b>&gt;</b> go back and forward. <b>Reload</b> loads the
 page again; while a page is loading it says <b>Stop</b>, and a thin bar
@@ -63,9 +75,60 @@ page.</p>
   <li><b>Close Tab</b> <kbd>⌘W</kbd> closes the tab you are looking at.
     Closing the last tab closes the window, and closing the last window
     quits Browser.</li>
+  <li><b>Reopen Closed Tab</b> <kbd>⇧⌘T</kbd> opens the tab you closed
+    last again, and <b>History › Recently Closed</b> lists the others
+    closed since Browser started.</li>
   <li>Closing a tab or a window ends its page at once, so a video or song
     playing in it stops.</li>
 </ul>
+</chapter>
+
+<chapter id="bookmarks" name="Bookmarks" keywords="bookmark favorite favourite star bar folder import safari firefox chrome">
+<p>To keep a page, click <b>☆</b> at the end of the address field, or
+choose <b>Bookmarks › Add Bookmark…</b> <kbd>⌘D</kbd>. Change the name if
+you like, choose a folder, and click <b>Add</b>. The star is filled in,
+★, on a page you have bookmarked.</p>
+<ul>
+  <li>Bookmarks in the <b>Bookmarks Bar</b> folder are on the bar under
+    the address field; click one to open it. A folder on the bar opens as
+    a menu. <b>View › Show Bookmarks Bar</b> <kbd>⇧⌘B</kbd>
+    shows or hides the bar.</li>
+  <li>The <b>Bookmarks</b> menu lists the bookmarks in the <b>Bookmarks
+    Menu</b> folder, with folders as submenus, and the bar's in its
+    <b>Bookmarks Bar</b> submenu.</li>
+  <li><b>Bookmarks › Show All Bookmarks</b> <kbd>⌥⌘B</kbd> opens the
+    Bookmarks and History window. Pick a folder on the left. Double-click
+    a bookmark, or press <kbd>Return</kbd>, to open it. <b>Rename</b>,
+    <b>New Folder</b>, <b>Move Up</b>, <b>Move Down</b>, <b>Move To</b>
+    (another folder) and <b>Delete</b> (or the <kbd>Delete</kbd> key)
+    arrange them. The search field finds bookmarks by name or
+    address.</li>
+  <li><b>Bookmarks › Import Bookmarks…</b> reads the bookmarks file that
+    Safari, Firefox or Chrome exports (an HTML file). They go in a new
+    folder, <b>Imported</b>, in the Bookmarks Menu, with their
+    folders.</li>
+</ul>
+<p>Your bookmarks are kept in the <code>Library/Browser/Bookmarks.plist</code>
+file in your home folder.</p>
+</chapter>
+
+<chapter id="history" name="History" keywords="history visited pages recent clear delete closed tab reopen">
+<p>Browser remembers the pages you visit. The <b>History</b> menu has
+<b>Back</b>, <b>Forward</b> and <b>Home</b>, the tabs you closed under
+<b>Recently Closed</b>, and the pages you visited today.</p>
+<ul>
+  <li><b>History › Show All History</b> <kbd>⌘Y</kbd> lists every page you
+    visited, newest first, under the day you visited it. Type in the
+    search field to find a page by name or address. Double-click a page
+    to open it; select pages and click <b>Delete</b> to forget them.</li>
+  <li><b>History › Clear History…</b> forgets the pages you visited in the
+    last hour, today, today and yesterday, or all of them, and the
+    Recently Closed list with them. Bookmarks are kept.</li>
+  <li>A website kept in the Dock as an app doesn't add to Browser's
+    history.</li>
+</ul>
+<p>History is kept in the <code>Library/Browser/History.db</code> file in
+your home folder.</p>
 </chapter>
 
 <chapter id="downloads" name="Downloading files" keywords="download save file stop retry show open clear">

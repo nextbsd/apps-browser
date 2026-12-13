@@ -7,6 +7,7 @@
 #import "BrowserWindowController.h"
 #import "WebApp.h"
 #import "BrowserFeatures.h"
+#import "BookmarksHistory.h"
 
 @interface AppDelegate : NSObject
 { NSString *_startURL; BOOL _headless; NSString *_shotPath; }
@@ -165,6 +166,7 @@ int main(int argc, const char **argv)
     if (shot) [d setShotPath:shot];
 
     [app setMainMenu:WAIsWebApp() ? buildWebAppMenu() : buildMenu()];
+    if (!WAIsWebApp()) BHInstallMenus([app mainMenu]);   /* Bookmarks, History */
     [app setDelegate:d];
 
     /* Create the window up front rather than waiting for

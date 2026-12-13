@@ -8,6 +8,7 @@
 #import "BrowserFeatures.h"
 #import "ContextMenu.h"
 #import "Downloads.h"
+#import "BookmarksHistory.h"
 
 @implementation BrowserTab
 
@@ -199,6 +200,7 @@ static NSString *const BrowserReturnSubmitsLikeClick =
     (void)f;
     [s evaluateJavaScript:BrowserReturnSubmitsLikeClick completionHandler:nil];
     BFPageDidCommit(self);   /* zoom, right-click menu, find */
+    BHRecordVisit(s);   /* History */
 }
 
 - (void)webView:(WebView *)s didChangeProgress:(double)p
@@ -213,6 +215,7 @@ static NSString *const BrowserReturnSubmitsLikeClick =
 - (void)webView:(WebView *)s didChangeLocationWithinPageForFrame:(id)f
 {
     (void)s; (void)f;
+    BHRecordVisit(s);   /* History */
     [_controller tabDidChangeState:self];
 }
 
@@ -220,6 +223,7 @@ static NSString *const BrowserReturnSubmitsLikeClick =
 {
     (void)s; (void)f;
     [self _setTitle:t];
+    BHRecordTitle(s, t);   /* History */
 }
 
 - (void)webView:(WebView *)s didFinishLoadForFrame:(id)f
