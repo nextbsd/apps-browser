@@ -52,6 +52,14 @@ NextBSD, by hand.
 
 ### 1. What the build and the engine need
 
+The engine SDK carries WebKit's runtime with it: its own GLib, libsoup,
+GStreamer and its plugins, FFmpeg, ICU and HarfBuzz. What it leaves to the
+system is what belongs to the machine: graphics drivers (EGL from Mesa,
+libdrm, libepoxy), fonts (Fontconfig, FreeType), sound (ALSA on Linux),
+keyboard layouts (xkbcommon) and a few base libraries (expat, libpng, zlib).
+A Gershwin desktop has nearly all of them already; the commands below make
+sure, and add the tools to build WebKit.framework and Browser.
+
 WebKit.framework and Browser are compiled with **clang** (LLVM's C and
 Objective-C compiler), the one Gershwin's GNUstep is built with.
 gershwin-developer's bootstrap installs it on Devuan and Debian, and FreeBSD
@@ -72,7 +80,7 @@ On **FreeBSD**:
 
 ```sh
 sudo pkg install git gmake pkgconf zstd libxkbcommon mesa-libs libepoxy libdrm \
-    fontconfig freetype2 expat png gettext-runtime
+    fontconfig freetype2 expat png
 ```
 
 If something is still missing, the engine's `gmake` (step 3) names it, with
