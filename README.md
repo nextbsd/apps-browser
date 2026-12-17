@@ -20,7 +20,7 @@ WebKit's WPE port with its own GLib, libsoup, GStreamer and FFmpeg) and
 the WebView API GNUstep apps use). Each is a GNUstep package that installs
 into a domain with `gmake install`, like Browser itself.
 
-## On NextBSD
+## On the NextBSD appliance reference desktop
 
 Open **Software**, find **Browser** (Internet) and click **Install**.
 
@@ -37,7 +37,7 @@ you, this computer or the network), then builds and installs Browser:
 There's nothing else to do. Software keeps them up to date with Browser
 (Updates), and Remove… takes Browser away.
 
-## On Gershwin
+## On Gershwin Desktop environment (any version)
 
 For Gershwin installed from
 [gershwin-developer](https://github.com/gershwin-desktop/gershwin-developer),
