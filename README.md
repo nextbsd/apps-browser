@@ -16,8 +16,3 @@ Needs `WebKit.framework` in `/System/Library/Frameworks` and its libraries
 
     gmake
     gmake install GNUSTEP_INSTALLATION_DOMAIN=LOCAL
-
-## Licence
-
-MIT; see [LICENSE](LICENSE). Imported from pkgdemon/gnustep-browser by its
-author and relicensed from LGPL-2.1 to MIT.
