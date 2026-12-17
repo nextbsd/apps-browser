@@ -21,7 +21,9 @@ Browser_OBJC_FILES = \
 	Source/LibraryWindow.m \
 	Source/AddressSuggestions.m
 
-# Builds against WebKit.framework installed in /System/Library/Frameworks.
+# Builds against WebKit.framework (webkit-on-gnustep/webkit-framework) and the
+# engine SDK it uses (webkit-on-gnustep/webkit-engine), installed in any GNUstep
+# domain; see README.md. WebKit's API takes blocks, so GNUstep must use clang.
 ADDITIONAL_OBJCFLAGS += -fblocks -Wall
 
 ADDITIONAL_GUI_LIBS += -lWebKit
