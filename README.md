@@ -1,18 +1,143 @@
 # Browser
 
-NextBSD's web browser: a GNUstep app on WebKit (the WPE port with the GNUstep
-API, from [nextbsd/WebKit](https://github.com/nextbsd/WebKit) branch `gnustep`).
+A web browser for GNUstep desktops, on real WebKit: NextBSD's browser, and
+one for Gershwin.
 
-- Tabs, back/forward/reload/stop, a URL bar that searches when the text isn't
-  an address, load progress, per-tab titles and in-page error pages
-- Cmd-N / T / W / L / R, Cmd-[ and Cmd-]
-- URLs on the command line open in new windows
-- `--snapshot <file>` captures the page without showing a window
+- Tabs and windows, back/forward/reload/stop, and an address bar that
+  suggests from history and bookmarks and searches when the text isn't an
+  address
+- Bookmarks and history (Bookmarks and History menus, and a Library window)
+- Downloads, find in page, page zoom and a context menu
+- Video and audio, and calls with camera, microphone and screen sharing
+  where the system provides them
+- Web apps: a site in a window of its own, as an app
+- `--snapshot <file>` saves the page as a picture without showing a window
 
-## Building
+WebKit comes from [webkit-on-gnustep](https://github.com/webkit-on-gnustep):
+the **engine SDK** ([webkit-engine](https://github.com/webkit-on-gnustep/webkit-engine),
+WebKit's WPE port with its own GLib, libsoup, GStreamer and FFmpeg) and
+**WebKit.framework** ([webkit-framework](https://github.com/webkit-on-gnustep/webkit-framework),
+the WebView API GNUstep apps use). Each is a GNUstep package that installs
+into a domain with `gmake install`, like Browser itself.
 
-Needs `WebKit.framework` in `/System/Library/Frameworks` and its libraries
-(GLib, libsoup, GStreamer and the rest) from nextbsd-webkit-support.
+## On NextBSD
 
-    gmake
-    gmake install GNUSTEP_INSTALLATION_DOMAIN=LOCAL
+Open **Software**, find **Browser** (Internet) and click **Install**.
+
+Software installs what Browser needs first, in the place you choose (just
+you, this computer or the network), then builds and installs Browser:
+
+1. the engine SDK, downloaded for your computer,
+2. WebKit.framework,
+3. NextBSD's GStreamer plugins
+   ([gstreamer-plugins](https://github.com/webkit-on-gnustep/gstreamer-plugins)):
+   screen sharing through WindowServer, cameras through camerad, and sound
+   devices named as in Sound, through audiod.
+
+There's nothing else to do. Software keeps them up to date with Browser
+(Updates), and Remove… takes Browser away.
+
+## On Gershwin
+
+For Gershwin installed from
+[gershwin-developer](https://github.com/gershwin-desktop/gershwin-developer),
+on **Devuan or Debian** (glibc 2.30 or newer) or **FreeBSD 15.1 or newer**,
+amd64 or arm64. Gershwin's GNUstep is built with clang, which WebKit's API
+needs (it takes Objective-C blocks); Debian's own `gnustep-*` packages use
+GCC and can't build it.
+
+The steps below install everything for your user, in `~/Library` and
+`~/Applications`, without root. They're the same steps Software does on
+NextBSD, by hand.
+
+### 1. What the build and the engine need
+
+On **Devuan or Debian**:
+
+```sh
+sudo apt-get install --no-install-recommends git make pkg-config zstd curl ca-certificates \
+    libxkbcommon-dev libegl1 libepoxy0 libdrm2 libfontconfig1 libfreetype6 libexpat1 zlib1g \
+    libpng16-16t64 libasound2t64
+```
+
+(Devuan 5 and Debian 12 call the last two `libpng16-16` and `libasound2`.)
+
+On **FreeBSD**:
+
+```sh
+sudo pkg install git gmake pkgconf zstd libxkbcommon mesa-libs libepoxy libdrm \
+    fontconfig freetype2 expat png gettext-runtime
+```
+
+If something is still missing, the engine's `gmake` (step 3) names it, with
+the `apt-get` command for it on Devuan and Debian.
+
+### 2. GNUstep's environment
+
+In a terminal, as your user (not root):
+
+```sh
+. /System/Library/Makefiles/GNUstep.sh
+export GNUSTEP_INSTALLATION_DOMAIN=USER
+mkdir -p ~/src && cd ~/src
+```
+
+On Devuan and Debian, GNU make is `make`: type `make` wherever these steps
+say `gmake`.
+
+### 3. The engine SDK
+
+`gmake` checks this system, downloads the SDK for it (about 150 MB) and
+checks that; `gmake install` copies it into your `~/Library`.
+
+```sh
+git clone https://github.com/webkit-on-gnustep/webkit-engine.git
+cd webkit-engine && gmake && gmake install && cd ..
+```
+
+### 4. WebKit.framework
+
+Built against the SDK you just installed:
+
+```sh
+git clone https://github.com/webkit-on-gnustep/webkit-framework.git
+cd webkit-framework && gmake && gmake install && cd ..
+```
+
+### 5. Browser
+
+```sh
+git clone https://github.com/webkit-on-gnustep/apps-browser.git
+cd apps-browser && gmake && gmake install && cd ..
+```
+
+Browser is now in `~/Applications`. Gershwin's GStreamer plugins aren't
+needed: sound and cameras come from the GStreamer plugins in the SDK
+(screen sharing on Gershwin is to come,
+[gstreamer-plugins](https://github.com/webkit-on-gnustep/gstreamer-plugins)).
+
+### 6. Open it
+
+Double-click **Browser** in `~/Applications`, or from a terminal with
+GNUstep's environment:
+
+```sh
+openapp Browser https://www.nextbsd.org/
+```
+
+A Gershwin session finds the engine's libraries in `~/Library/Libraries`
+through GNUstep's environment, which it sets up at login. To check
+WebKit renders without opening a window:
+
+```sh
+openapp Browser --snapshot ~/page.png https://www.nextbsd.org/
+```
+
+### Updating and removing
+
+**Update:** in each folder, in the same order (engine, framework, Browser),
+`git pull`, then `gmake && gmake install`. The engine's install replaces the
+SDK installed before.
+
+**Remove:** `gmake uninstall` in each folder, in the reverse order
+(Browser, framework, engine).
