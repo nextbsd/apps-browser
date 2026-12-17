@@ -52,10 +52,16 @@ NextBSD, by hand.
 
 ### 1. What the build and the engine need
 
+WebKit.framework and Browser are compiled with **clang** (LLVM's C and
+Objective-C compiler), the one Gershwin's GNUstep is built with.
+gershwin-developer's bootstrap installs it on Devuan and Debian, and FreeBSD
+has it in its base system; the command below makes sure. The engine SDK
+comes already built, so nothing else from LLVM is needed.
+
 On **Devuan or Debian**:
 
 ```sh
-sudo apt-get install --no-install-recommends git make pkg-config zstd curl ca-certificates \
+sudo apt-get install --no-install-recommends clang git make pkg-config zstd curl ca-certificates \
     libxkbcommon-dev libegl1 libepoxy0 libdrm2 libfontconfig1 libfreetype6 libexpat1 zlib1g \
     libpng16-16t64 libasound2t64
 ```
