@@ -41,8 +41,8 @@ There's nothing else to do. Software keeps them up to date with Browser
 
 For Gershwin installed from
 [gershwin-developer](https://github.com/gershwin-desktop/gershwin-developer),
-on **Devuan or Debian** (glibc 2.30 or newer) or **FreeBSD 15.1 or newer**,
-amd64 or arm64. Gershwin's GNUstep is built with clang, which WebKit's API
+on **Devuan or Debian** (glibc 2.30 or newer), **FreeBSD 15.1 or newer** or
+**NextBSD**, amd64 or arm64. Gershwin's GNUstep is built with clang, which WebKit's API
 needs (it takes Objective-C blocks); Debian's own `gnustep-*` packages use
 GCC and can't build it.
 
@@ -81,6 +81,15 @@ On **FreeBSD**:
 ```sh
 sudo pkg install git gmake pkgconf zstd libxkbcommon mesa-libs libepoxy libdrm \
     fontconfig freetype2 expat png
+```
+
+On **NextBSD**, NextBSD's own base packages have all of it, clang included
+(the developer toolchain, the display libraries, Mesa, libepoxy and
+libpng):
+
+```sh
+sudo pkg install NextBSD-toolchain NextBSD-displayserver-support NextBSD-mesa \
+    NextBSD-xlibre NextBSD-gnustep-support
 ```
 
 If something is still missing, the engine's `gmake` (step 3) names it, with
@@ -125,10 +134,19 @@ git clone https://github.com/webkit-on-gnustep/apps-browser.git
 cd apps-browser && gmake && gmake install && cd ..
 ```
 
-Browser is now in `~/Applications`. Gershwin's GStreamer plugins aren't
-needed: sound and cameras come from the GStreamer plugins in the SDK
-(screen sharing on Gershwin is to come,
-[gstreamer-plugins](https://github.com/webkit-on-gnustep/gstreamer-plugins)).
+Browser is now in `~/Applications`. On Devuan, Debian and FreeBSD that's
+all: sound and cameras come from the GStreamer plugins in the SDK (screen
+sharing on Gershwin is to come).
+
+On **NextBSD**, also install NextBSD's GStreamer plugins
+([gstreamer-plugins](https://github.com/webkit-on-gnustep/gstreamer-plugins)),
+so pages get cameras through camerad and sound devices named as in Sound
+through audiod:
+
+```sh
+git clone https://github.com/webkit-on-gnustep/gstreamer-plugins.git
+cd gstreamer-plugins && gmake && gmake install && cd ..
+```
 
 ### 6. Open it
 
