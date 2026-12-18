@@ -143,8 +143,10 @@ static NSMenu *buildWebAppMenu(void)
 int main(int argc, const char **argv)
 {
     /* A web app runs Browser's newest code (WebApp.h). */
+    WARestoreEnvironment();
     WAUpdateExecutable(argc, (char **)argv);
     WARepairWebApps();
+    WANameProcess();
 
     NSAutoreleasePool *pool = [NSAutoreleasePool new];
     NSApplication *app = [NSApplication sharedApplication];
