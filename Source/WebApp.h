@@ -5,10 +5,13 @@
  * Web apps (nextbsd/nextbsd#785): File → Add to Dock… makes the current
  * site an app of its own, as Safari does on macOS.
  *
- * A web app is a bundle in ~/Applications, <Name>.app:
- *   <Name>                          a copy of Browser's executable (or, from a
- *                                   Browser built for each architecture, its
- *                                   launcher, with <cpu>-freebsd/ beside it)
+ * A web app is a bundle in ~/Applications, <Name>.app, whatever domain or
+ * folder its Browser is in:
+ *   <folder>/<Name>.bin             a copy of Browser's program, in a folder
+ *                                   for each architecture Browser was built
+ *                                   for (<cpu>-freebsd/ng-gnu-gnu)
+ *   <folder>/<Name>, <Name>         the start script: WebKit is loaded from
+ *                                   wherever the web app's Browser loads it
  *   Resources/Info-gnustep.plist    NSExecutable, NSIcon, CFBundleName,
  *                                   CFBundleIdentifier org.nextbsd.webapp.*,
  *                                   NBWebAppURL (the site), NBWebAppBrowser
@@ -32,13 +35,22 @@ BOOL WAIsWebApp(void);
 NSString *WAStartURL(void);
 NSString *WAName(void);
 
+/* A web app's start script put its Browser's WebKit first in
+   LD_LIBRARY_PATH: put it back as it was, so nothing the web app starts
+   inherits it. Call first thing in main(). */
+void WARestoreEnvironment(void);
+
+/* A web app's process is named <Name>, not <Name>.bin. Call in main(),
+   before NSApplication. */
+void WANameProcess(void);
+
 /* A web app whose Browser has been updated copies Browser's programs
    over its own and starts again, so it never runs old code. Call first
    thing in main(). */
 void WAUpdateExecutable(int argc, char **argv);
 
-/* Browser, as it starts: make web apps left without a program for this
-   computer start again (nextbsd/nextbsd#893). */
+/* Browser, as it starts: give web apps that can't start (made by an older
+   Browser, or their Browser is gone) its programs and start script. */
 void WARepairWebApps(void);
 
 /* File → Add to Dock…: ask for the name (and show the site's icon), make

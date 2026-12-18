@@ -5,6 +5,7 @@
 
 #import "WebApp.h"
 #import <WebKit/WebKit.h>
+#include <objc/runtime.h>
 
 #include <sys/stat.h>
 #include <sys/utsname.h>
@@ -36,21 +37,39 @@ NSString *WAName(void)
     return [n length] ? n : [[NSProcessInfo processInfo] processName];
 }
 
-/* The Browser.app a web app came from, or the usual places. */
+/* ---- Where a web app's Browser and WebKit are ----
+   A web app is always made in the user's own ~/Applications, but its Browser,
+   and the WebKit that Browser uses, may be in any domain or any folder
+   (~/Applications, /Local, /Network, /System, or elsewhere on other
+   systems). Browser's program finds WebKit by paths relative to itself, which
+   a copy in ~/Applications can't use. So the web app starts through a script
+   that asks the system's loader where its Browser's program gets
+   libWebKit, puts that folder first in LD_LIBRARY_PATH and starts the copy;
+   the copy puts LD_LIBRARY_PATH back as it was before it starts anything
+   (WARestoreEnvironment). */
+
+static BOOL WAIsBrowser(NSString *bundle)
+{
+    return [bundle length] && [[NSFileManager defaultManager] isExecutableFileAtPath:
+                                  [bundle stringByAppendingPathComponent:@"Browser"]];
+}
+
+/* The Applications folders of every GNUstep domain, the user's first. */
+static NSArray *WAApplicationFolders(void)
+{
+    return NSSearchPathForDirectoriesInDomains(NSApplicationDirectory, NSAllDomainsMask, YES);
+}
+
+/* The Browser.app a web app came from, or a Browser.app in a domain. */
 static NSString *WABrowserBundle(void)
 {
-    NSMutableArray *candidates = [NSMutableArray array];
     NSString *from = [WAInfo() objectForKey:@"NBWebAppBrowser"];
-    NSFileManager *fm = [NSFileManager defaultManager];
 
-    if ([from length])
-        [candidates addObject:from];
-    [candidates addObject:[NSHomeDirectory() stringByAppendingPathComponent:
-                              @"Applications/Browser.app"]];
-    [candidates addObject:@"/Local/Applications/Browser.app"];
-    [candidates addObject:@"/System/Applications/Browser.app"];
-    for (NSString *b in candidates) {
-        if ([fm isExecutableFileAtPath:[b stringByAppendingPathComponent:@"Browser"]])
+    if ([from isKindOfClass:[NSString class]] && WAIsBrowser(from))
+        return from;
+    for (NSString *apps in WAApplicationFolders()) {
+        NSString *b = [apps stringByAppendingPathComponent:@"Browser.app"];
+        if (WAIsBrowser(b))
             return b;
     }
     return nil;
@@ -58,11 +77,24 @@ static NSString *WABrowserBundle(void)
 
 /* ---- A web app's programs (nextbsd/nextbsd#893) ----
    Software builds Browser for each architecture NextBSD runs on
-   (nextbsd/nextbsd#839). Browser.app/Browser is then a launcher script
-   that starts <cpu>-freebsd/ng-gnu-gnu/<its own name> beside it, so a web
-   app made from that Browser holds the same: the launcher and the binaries,
-   under the web app's name. Otherwise Browser.app/Browser is the program
-   and the web app holds a copy of it. */
+   (nextbsd/nextbsd#839): Browser.app/Browser is then a launcher script and
+   the programs are in <cpu>-freebsd/ng-gnu-gnu/. Otherwise Browser.app/Browser
+   is the program. A web app <Name>.app holds, in a folder for each
+   architecture its Browser was built for:
+     <folder>/<Name>.bin   a copy of Browser's program
+     <folder>/<Name>       the start script
+   and the start script again as <Name>. The script is what NSBundle, the
+   Dock and Workspace find and start, wherever they look; the program it
+   starts is inside <Name>.app, so the process is the web app's. */
+
+static NSString *const WAProgramSuffix = @"bin";
+static NSString *const WALibraryPathVariable = @"BROWSER_WEBAPP_LIBRARY_PATH";
+static NSString *const WAOldLibraryPathVariable = @"BROWSER_WEBAPP_OLD_LD_LIBRARY_PATH";
+
+@interface NSBundle (WAGNUstepTarget)
++ (NSString *)_gnustep_target_dir;
++ (NSString *)_library_combo;
+@end
 
 static NSString *WAThisCPU(void)
 {
@@ -73,11 +105,17 @@ static NSString *WAThisCPU(void)
     return @"x86_64";
 }
 
-/* Where a bundle keeps the program for one architecture. */
-static NSString *WACPUProgram(NSString *bundle, NSString *cpu, NSString *name)
+/* Software's folder for one architecture's program. */
+static NSString *WACPUFolder(NSString *cpu)
 {
-    return [bundle stringByAppendingPathComponent:
-               [NSString stringWithFormat:@"%@-freebsd/ng-gnu-gnu/%@", cpu, name]];
+    return [NSString stringWithFormat:@"%@-freebsd/ng-gnu-gnu", cpu];
+}
+
+/* This system's own folder for programs, as gnustep-make names it. */
+static NSString *WAOwnFolder(void)
+{
+    return [[NSBundle _gnustep_target_dir] stringByAppendingPathComponent:
+               [NSBundle _library_combo]];
 }
 
 static BOOL WAIsBinary(NSString *path)
@@ -91,18 +129,21 @@ static BOOL WAIsBinary(NSString *path)
     return yes;
 }
 
-/* Make to a copy of from, unless it is one. Copied beside, then renamed
-   over: a running program can be replaced by rename, not written. */
-static BOOL WACopyProgram(NSString *from, NSString *to, BOOL *changed)
+/* Put data at `to` (mode 0755), unless it is there already. Written beside,
+   then renamed over: a running program can be replaced by rename, not
+   written. */
+static BOOL WAWriteProgram(NSData *data, NSString *to, BOOL *changed)
 {
     NSFileManager *fm = [NSFileManager defaultManager];
     NSString *next = [NSString stringWithFormat:@"%@.new-%d", to, getpid()];
 
-    if ([fm contentsEqualAtPath:to andPath:from])
+    if (!data)
+        return NO;
+    if ([[fm contentsAtPath:to] isEqualToData:data])
         return YES;
     if ([fm createDirectoryAtPath:[to stringByDeletingLastPathComponent]
             withIntermediateDirectories:YES attributes:nil error:NULL]
-        && [fm copyPath:from toPath:next handler:nil]
+        && [data writeToFile:next atomically:NO]
         && chmod([next fileSystemRepresentation], 0755) == 0
         && rename([next fileSystemRepresentation], [to fileSystemRepresentation]) == 0) {
         *changed = YES;
@@ -112,36 +153,193 @@ static BOOL WACopyProgram(NSString *from, NSString *to, BOOL *changed)
     return NO;
 }
 
-/* Give the web app at path (its program called name) browser's programs.
-   NO, with the one it starts by left alone, when browser has none for this
-   computer or they can't be copied. *changed: anything was copied. */
-static BOOL WACopyPrograms(NSString *browser, NSString *path, NSString *name, BOOL *changed)
+/* 'text', for sh. */
+static NSString *WAShellQuoted(NSString *text)
+{
+    return [NSString stringWithFormat:@"'%@'",
+               [text stringByReplacingOccurrencesOfString:@"'" withString:@"'\\''"]];
+}
+
+/* The start script of a web app whose program is <name>.bin, made from the
+   Browser at `browser`. If that Browser is gone, a Browser.app in a domain's
+   Applications folder; if none answers, the program starts as it is (WebKit
+   on the system's own library path). */
+static NSString *WAStartScript(NSString *name, NSString *browser)
+{
+    NSMutableString *browsers = [NSMutableString stringWithString:WAShellQuoted(browser)];
+
+    for (NSString *apps in WAApplicationFolders()) {
+        NSString *b = [apps stringByAppendingPathComponent:@"Browser.app"];
+        if (![b isEqualToString:browser])
+            [browsers appendFormat:@" \\\n    %@", WAShellQuoted(b)];
+    }
+    return [NSString stringWithFormat:
+        @"#!/bin/sh\n"
+        @"# %@: a website kept in the Dock, made by Browser's Add to Dock.\n"
+        @"# Its program, %@.%@, is a copy of Browser's. WebKit loads from wherever\n"
+        @"# its Browser loads it, the loader says, so Browser may be in any folder.\n"
+        @"# Browser rewrites this file; changes here don't last.\n"
+        @"name=%@\n"
+        @"me=$(realpath \"$0\") || exit 1\n"
+        @"app=${me%%/*}\n"
+        @"while [ -n \"$app\" ] && [ \"${app%%.app}\" = \"$app\" ]; do app=${app%%/*}; done\n"
+        @"[ -n \"$app\" ] || { echo \"$name: not inside an .app\" >&2; exit 1; }\n"
+        @"case $(uname -m) in\n"
+        @"    amd64|x86_64)  cpu=x86_64 ;;\n"
+        @"    arm64|aarch64) cpu=aarch64 ;;\n"
+        @"    *)             cpu=$(uname -m) ;;\n"
+        @"esac\n"
+        @"prog=\n"
+        @"for p in \"$app\"/\"$cpu\"-*/*/\"$name.%@\"; do\n"
+        @"    [ -x \"$p\" ] && { prog=$p; break; }\n"
+        @"done\n"
+        @"[ -n \"$prog\" ] || { echo \"$name: no program for $cpu in $app\" >&2; exit 1; }\n"
+        @"lib=\n"
+        @"for b in %@; do\n"
+        @"    for bp in \"$b\"/\"$cpu\"-*/*/Browser \"$b\"/Browser; do\n"
+        @"        [ -f \"$bp\" ] || continue\n"
+        @"        lib=$(LD_TRACE_LOADED_OBJECTS=1 \"$bp\" 2>/dev/null |\n"
+        @"              sed -n 's|^[[:space:]]*libWebKit\\.so[^ ]* => \\(/.*\\)/[^/]* (.*|\\1|p' | head -n 1)\n"
+        @"        [ -n \"$lib\" ] && break 2\n"
+        @"    done\n"
+        @"done\n"
+        @"if [ -n \"$lib\" ]; then\n"
+        @"    if [ \"${LD_LIBRARY_PATH+set}\" = set ]; then\n"
+        @"        %@=$LD_LIBRARY_PATH\n"
+        @"        export %@\n"
+        @"        LD_LIBRARY_PATH=$lib:$LD_LIBRARY_PATH\n"
+        @"    else\n"
+        @"        LD_LIBRARY_PATH=$lib\n"
+        @"    fi\n"
+        @"    %@=$lib\n"
+        @"    export LD_LIBRARY_PATH %@\n"
+        @"fi\n"
+        @"exec \"$prog\" \"$@\"\n",
+        name, name, WAProgramSuffix, WAShellQuoted(name), WAProgramSuffix, browsers,
+        WAOldLibraryPathVariable, WAOldLibraryPathVariable,
+        WALibraryPathVariable, WALibraryPathVariable];
+}
+
+/* Give the web app at `path` (its programs called `name`) the programs of
+   the Browser at `browser` and a start script that uses that Browser's
+   WebKit, and record that Browser in its Info-gnustep.plist. NO when that
+   Browser has no program for this computer or a file can't be written.
+   *changed: a program or the start script changed. */
+static BOOL WAInstallPrograms(NSString *browser, NSString *path, NSString *name, BOOL *changed)
 {
     NSArray *cpus = [NSArray arrayWithObjects:@"x86_64", @"aarch64", nil];
-    NSFileManager *fm = [NSFileManager defaultManager];
     NSString *start = [browser stringByAppendingPathComponent:@"Browser"];
-    NSString *mine = WAThisCPU();
-    BOOL binary = WAIsBinary(start);
+    NSString *plist = [path stringByAppendingPathComponent:@"Resources/Info-gnustep.plist"];
+    NSMutableDictionary *programs = [NSMutableDictionary dictionary];   /* folder → Browser's */
+    NSMutableDictionary *info;
+    NSData *script;
+    NSString *mine;
 
     *changed = NO;
-    if (binary) {
-        NSString *own = WACPUProgram(path, mine, name);
-
-        /* One program. A web app with one for each architecture, from a
-           Browser that had them, keeps its launcher and the other one. */
-        return WACopyProgram(start, [fm fileExistsAtPath:own] ? own
-                                 : [path stringByAppendingPathComponent:name], changed);
+    if (WAIsBinary(start)) {
+        mine = WAOwnFolder();
+        [programs setObject:start forKey:mine];
+    } else {
+        mine = WACPUFolder(WAThisCPU());
+        for (NSString *cpu in cpus) {
+            NSString *from = [[browser stringByAppendingPathComponent:WACPUFolder(cpu)]
+                                 stringByAppendingPathComponent:@"Browser"];
+            if (WAIsBinary(from))
+                [programs setObject:from forKey:WACPUFolder(cpu)];
+        }
     }
-    if (!WAIsBinary(WACPUProgram(browser, mine, @"Browser")))
+    if (![programs objectForKey:mine])
         return NO;
-    for (NSString *cpu in cpus) {
-        NSString *from = WACPUProgram(browser, cpu, @"Browser");
 
-        if (WAIsBinary(from) && !WACopyProgram(from, WACPUProgram(path, cpu, name), changed))
+    script = [WAStartScript(name, browser) dataUsingEncoding:NSUTF8StringEncoding];
+    for (NSString *folder in programs) {
+        NSString *dir = [path stringByAppendingPathComponent:folder];
+        NSString *prog = [dir stringByAppendingPathComponent:
+                             [name stringByAppendingPathExtension:WAProgramSuffix]];
+        NSData *data = [NSData dataWithContentsOfFile:[programs objectForKey:folder]];
+
+        /* the program first: the script starts it */
+        if (!WAWriteProgram(data, prog, changed)
+            || !WAWriteProgram(script, [dir stringByAppendingPathComponent:name], changed))
             return NO;
     }
-    /* The launcher last: it needs the others. */
-    return WACopyProgram(start, [path stringByAppendingPathComponent:name], changed);
+    /* A folder a Browser built differently left behind: its old program
+       would be started without the script. */
+    for (NSString *cpu in cpus) {
+        NSString *old = [[path stringByAppendingPathComponent:WACPUFolder(cpu)]
+                            stringByAppendingPathComponent:name];
+        if (![programs objectForKey:WACPUFolder(cpu)] && WAIsBinary(old)
+            && !WAWriteProgram(script, old, changed))
+            return NO;
+    }
+    if (!WAWriteProgram(script, [path stringByAppendingPathComponent:name], changed))
+        return NO;
+
+    info = [NSMutableDictionary dictionaryWithContentsOfFile:plist];
+    if (info && ![[info objectForKey:@"NBWebAppBrowser"] isEqual:browser]) {
+        [info setObject:browser forKey:@"NBWebAppBrowser"];
+        if (![info writeToFile:plist atomically:YES])
+            return NO;
+    }
+    return YES;
+}
+
+/* The web app's environment as it was before its start script: in the C
+   library's (GLib and WebKit's helpers start from it) and in GNUstep's
+   NSProcessInfo, which took its copy before main() and which NSTask and
+   NSWorkspace give the programs they start. */
+static NSDictionary *sWAEnvironment;
+
+static id WAEnvironment(id self, SEL _cmd)
+{
+    (void)self; (void)_cmd;
+    return sWAEnvironment;
+}
+
+void WARestoreEnvironment(void)
+{
+    NSAutoreleasePool *pool;
+    NSMutableDictionary *env;
+    const char *old;
+    NSString *oldValue;
+
+    if (!getenv([WALibraryPathVariable UTF8String]))
+        return;
+    old = getenv([WAOldLibraryPathVariable UTF8String]);
+    if (old)
+        setenv("LD_LIBRARY_PATH", old, 1);
+    else
+        unsetenv("LD_LIBRARY_PATH");
+    unsetenv([WALibraryPathVariable UTF8String]);
+    unsetenv([WAOldLibraryPathVariable UTF8String]);
+
+    pool = [NSAutoreleasePool new];
+    env = [[[NSProcessInfo processInfo] environment] mutableCopy];
+    oldValue = [env objectForKey:WAOldLibraryPathVariable];
+    if (oldValue)
+        [env setObject:oldValue forKey:@"LD_LIBRARY_PATH"];
+    else
+        [env removeObjectForKey:@"LD_LIBRARY_PATH"];
+    [env removeObjectForKey:WALibraryPathVariable];
+    [env removeObjectForKey:WAOldLibraryPathVariable];
+    sWAEnvironment = [env copy];
+    [env release];
+    class_replaceMethod([NSProcessInfo class], @selector(environment),
+                        (IMP)WAEnvironment, "@@:");
+    [pool release];
+}
+
+/* A web app's program is <Name>.bin; its process is <Name>, the name
+   GNUstep's NSWorkspace and WindowServer know the app by: without it the Dock
+   can't find the running web app and starts another. */
+void WANameProcess(void)
+{
+    NSAutoreleasePool *pool = [NSAutoreleasePool new];
+    NSString *name = [WAInfo() objectForKey:@"NSExecutable"];
+
+    if (WAIsWebApp() && [name isKindOfClass:[NSString class]] && [name length])
+        [[NSProcessInfo processInfo] setProcessName:name];
+    [pool release];
 }
 
 void WAUpdateExecutable(int argc, char **argv)
@@ -156,46 +354,54 @@ void WAUpdateExecutable(int argc, char **argv)
     name = [WAInfo() objectForKey:@"NSExecutable"];
     browser = WABrowserBundle();
     if ([path length] && [name length] && [browser length]
-        && WACopyPrograms(browser, path, name, &changed) && changed) {
+        && WAInstallPrograms(browser, path, name, &changed) && changed) {
+        /* again through the start script: its Browser's WebKit may be
+           somewhere else now */
         NSString *start = [path stringByAppendingPathComponent:name];
 
         NSLog(@"%@: updated from %@", WAName(), browser);
-        execv([start fileSystemRepresentation], argv);
+        argv[0] = (char *)[start fileSystemRepresentation];
+        execv(argv[0], argv);
         NSLog(@"%@: can't start again: %s", WAName(), strerror(errno));
     }
     [pool release];
 }
 
-/* Browsers before nextbsd/nextbsd#893 copied the launcher alone into web
-   apps, which then couldn't start and so couldn't update themselves:
-   Browser gives them its programs. */
+/* Browser, as it starts, looks at the web apps in ~/Applications. One that
+   can't start gets this Browser's programs and start script: made before
+   its start script found WebKit in any domain (its <Name> is a copy of
+   Browser's program, or Browser's launcher), or its Browser is gone. */
 void WARepairWebApps(void)
 {
     NSAutoreleasePool *pool = [NSAutoreleasePool new];
     NSFileManager *fm = [NSFileManager defaultManager];
     NSString *apps = [[NSSearchPathForDirectoriesInDomains(NSApplicationDirectory,
                           NSUserDomainMask, YES) lastObject] copy];
+    NSString *me = [[NSBundle mainBundle] bundlePath];
 
     [apps autorelease];
     if (WAIsWebApp() || ![apps length]) { [pool release]; return; }
     for (NSString *file in [fm contentsOfDirectoryAtPath:apps error:NULL]) {
-        NSString *path = [apps stringByAppendingPathComponent:file], *name, *start;
+        NSString *path = [apps stringByAppendingPathComponent:file], *name, *start, *browser;
         NSDictionary *info;
-        BOOL changed = NO;
+        BOOL changed = NO, current;
 
         if (![[file pathExtension] isEqualToString:@"app"])
             continue;
         info = [NSDictionary dictionaryWithContentsOfFile:
                    [path stringByAppendingPathComponent:@"Resources/Info-gnustep.plist"]];
         name = [info objectForKey:@"NSExecutable"];
+        browser = [info objectForKey:@"NBWebAppBrowser"];
         if (![[info objectForKey:@"NBWebAppURL"] length] || ![name length]
             || ![name isEqualToString:[name lastPathComponent]])
             continue;
         start = [path stringByAppendingPathComponent:name];
-        if (![fm fileExistsAtPath:start] || WAIsBinary(start)
-            || [fm fileExistsAtPath:WACPUProgram(path, WAThisCPU(), name)])
+        current = [[NSString stringWithContentsOfFile:start] hasPrefix:@"#!/bin/sh\n# "]
+                  && [[NSString stringWithContentsOfFile:start]
+                         rangeOfString:@"LD_TRACE_LOADED_OBJECTS"].location != NSNotFound;
+        if (current && [browser isKindOfClass:[NSString class]] && WAIsBrowser(browser))
             continue;
-        if (WACopyPrograms([[NSBundle mainBundle] bundlePath], path, name, &changed))
+        if (WAInstallPrograms(me, path, name, &changed) && changed)
             NSLog(@"web app %@ repaired", path);
     }
     [pool release];
@@ -450,7 +656,7 @@ static NSString *WAMakeBundle(NSString *name, NSString *url, NSImage *icon, NSSt
         *why = [NSString stringWithFormat:@"Can't create %@.", path];
         return nil;
     }
-    if (!WACopyPrograms([[NSBundle mainBundle] bundlePath], path, base, &changed)) {
+    if (!WAInstallPrograms([[NSBundle mainBundle] bundlePath], path, base, &changed)) {
         *why = @"Can't copy Browser into the new app.";
         return nil;
     }
