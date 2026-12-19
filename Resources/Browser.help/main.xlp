@@ -35,6 +35,7 @@ status line at the bottom.</p>
     <ref id="find">Finding words on a page</ref>
     <ref id="bookmarks">Bookmarks</ref>
     <ref id="history">History</ref>
+    <ref id="uploads">Sending files to a site</ref>
     <ref id="trouble">If something doesn't work</ref>
   </related>
 </aside>
@@ -152,6 +153,18 @@ fast and how long it has left.</p>
     folder.</li>
 </ul>
 <p>The list is kept when you quit Browser.</p>
+</chapter>
+
+<chapter id="uploads" name="Sending files to a site" keywords="upload send attach file photo picture choose open copy paste clipboard">
+<p>When a site lets you add a photo or another file, such as an attachment
+in a message, click its button. Browser shows the <b>Open</b> window:
+choose the file and click <b>OK</b>. If the site takes several files at
+once, you can choose several. <b>Cancel</b> sends nothing.</p>
+
+<p>Text you <b>Copy</b> <kbd>⌘C</kbd> on a page or in the address field can
+be pasted into any app, and text copied in any app can be pasted
+<kbd>⌘V</kbd> into a page. A page's own copy buttons work too. Only text is
+passed this way: to put a picture on a page, add it as a file.</p>
 </chapter>
 
 <chapter id="find" name="Finding words on a page" keywords="find search text page match case next previous">
